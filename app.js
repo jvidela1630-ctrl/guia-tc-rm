@@ -10,11 +10,11 @@ const esTC=e=>e.id.startsWith("tc-");
 
 /* ---------- Guardado: en el teléfono siempre; en la cuenta si la página lo permite ---------- */
 const CLAVE="guia-tc-rm-v1";
-let datos={notas:{},fav:{},vistos:[],modo:"tc"};
+let datos={notas:{},fav:{},edic:{},vistos:[],modo:"tc"};
 try{datos={...datos,...JSON.parse(localStorage.getItem(CLAVE)||"{}")}}catch{}
 const local=()=>{try{localStorage.setItem(CLAVE,JSON.stringify(datos));return true}catch{return false}};
 let nube=null, cola={}, pend={};
-const doc=id=>({nota:datos.notas[id]?.t||"",fav:!!datos.fav[id]?.v,m:Math.max(datos.notas[id]?.m||0,datos.fav[id]?.m||0)});
+const doc=id=>({nota:datos.notas[id]?.t||"",fav:!!datos.fav[id]?.v,edic:JSON.stringify(datos.edic[id]?.v||{}),m:Math.max(datos.notas[id]?.m||0,datos.fav[id]?.m||0,datos.edic[id]?.m||0)});
 const estado=t=>{const e=$("est");if(e)e.textContent=t};
 function guardar(id){
   const ok=local(); if(!id)return;
@@ -31,10 +31,10 @@ async function conectar(){
     const col=db.collection("data/users/"+uid), snap=await col.get(); if(snap.metadata?.fromCache)return;
     const remoto={};
     snap.docs.forEach(d=>{const v=d.data();remoto[d.id]=v;if(!porId[d.id])return;
-      if((v.m||0)>doc(d.id).m){datos.notas[d.id]={t:String(v.nota||""),m:v.m};datos.fav[d.id]={v:!!v.fav,m:v.m}}});
+      if((v.m||0)>doc(d.id).m){datos.notas[d.id]={t:String(v.nota||""),m:v.m};datos.fav[d.id]={v:!!v.fav,m:v.m};if(v.edic)try{datos.edic[d.id]={v:limpia(d.id,JSON.parse(v.edic)),m:v.m}}catch{}}});
     nube=col; local();
-    for(const id of new Set([...Object.keys(datos.notas),...Object.keys(datos.fav)]))if(doc(id).m>(remoto[id]?.m||0))guardar(id);
-    if(document.activeElement?.tagName!=="TEXTAREA"&&document.activeElement?.tagName!=="INPUT")pintar(true);
+    for(const id of new Set([...Object.keys(datos.notas),...Object.keys(datos.fav),...Object.keys(datos.edic)]))if(doc(id).m>(remoto[id]?.m||0))guardar(id);
+    if(!editando&&document.activeElement?.tagName!=="TEXTAREA"&&document.activeElement?.tagName!=="INPUT")pintar(true);
   }catch{}
 }
 
@@ -112,39 +112,100 @@ function inicio(){
 const tiempo=(largo,det,hp,rot)=>largo/(det*hp)*rot;
 const pan=(t,c,k="")=>`<section class="pan ${k}"><h2>${t}</h2>${c}</section>`;
 const COLSEC={t1:"#e79bf5",t1fs:"#e79bf5",mprage:"#e79bf5",vibe:"#e79bf5",dixon:"#e79bf5",cemra:"#ffd84d",lge:"#ffd84d",t2:"#5cb8ff",t2fs:"#5cb8ff",haste:"#5cb8ff",space:"#5cb8ff",ciss:"#5cb8ff",trufi:"#5cb8ff",cine:"#5cb8ff",mrcp2:"#5cb8ff",mrcp3:"#5cb8ff",flair:"#b39dff",dwi:"#5fe3a1",dwia:"#5fe3a1",dwip:"#5fe3a1",swi:"#ff7d9c",medic:"#ff7d9c",tof:"#ffb05c",pc:"#ffb05c",pd:"#5fdcd6",pdfs:"#5fdcd6",stir:"#ffd84d"};
-const NOMV=["Sagital","Coronal","Axial"];
-function planTabs(e){const d=PLANDE[e.id];if(!d)return null;const p=PLAN[d[0]],t=[];
-  const caja=d[1]||p.r; if(esTC(e)&&caja)t.push({p:"Rango",caja,t:e.ran,f:e.cen});
-  return {p,t:t.concat(p.c)}}
-let plano=0;
-function planos(e){const x=planTabs(e);if(!x)return "";if(plano>=x.t.length)plano=0;const c=x.t[plano],col=n=>COLORES[n]||"#ff9d4d",k=col(c.p),pie=e.id==="rm-pie"||e.id==="tc-tobillo"&&false;
-  const nom=i=>pie&&i?["","Eje corto","Eje largo"][i]:NOMV[i];
+let plano=0,verCortes=true,verRefs=true;
+function planTabs(id){const k=PLANDE[id];if(!k)return null;const L=locDe(id),e=ef(id),t=[],T=TOPO[id];
+  if(T)t.push({p:"Rango",caja:[T[1],T[2]],topo:T[0],t:e.ran,f:e.cen});
+  return {L,t:t.concat(e.plan.map((x,i)=>({p:x[0],t:x[1],f:x[2],l:L.l[i]||[]})))}}
+function planos(id){const x=planTabs(id);if(!x)return "";if(plano>=x.t.length)plano=0;const c=x.t[plano],col=n=>COLORES[n]||"#ff9d4d",k=col(c.p),fig=(v,l,caja,pie)=>`<figure>${esquema(v,l,k,caja,verCortes,verRefs)}<figcaption>${pie}</figcaption>${verRefs&&v.e?leyenda(v):""}</figure>`;
   let f;
-  if(c.caja)f=[1,0].map(i=>`<figure>${esquema(x.p.v[i],i,null,"#ff9d4d",c.caja)}<figcaption>${i?"Escanograma frontal":"Escanograma lateral"}</figcaption></figure>`).join("");
-  else{const vs=[...new Set(c.on.map(o=>o[0]))],r=pie?["Sagital","Eje corto","Eje largo"].indexOf(c.p):c.p==="Eje largo"||c.p==="Eje corto"?-1:NOMV.indexOf(c.p);
-    f=vs.map(i=>`<figure>${esquema(x.p.v[i],i,c.on.filter(o=>o[0]===i),k)}<figcaption>Sobre el ${nom(i).toLowerCase()}</figcaption></figure>`).join("")+(r>=0&&!vs.includes(r)?`<figure>${esquema(x.p.v[r],r)}<figcaption>Así se ve el corte ${c.p.toLowerCase()}</figcaption></figure>`:"")}
-  return `<div class="tabs">${x.t.map((q,i)=>`<button data-plano="${i}" style="--c:${col(q.p)}" aria-pressed="${i===plano}">${q.p}</button>`).join("")}</div><div class="loc">${f}</div>
-  <dl><dt>${c.caja?"Qué abarca":"Cómo se angula"}</dt><dd>${c.t}</dd><dt>${c.caja?"Centrado":"Cobertura"}</dt><dd>${c.f}</dd></dl><p class="nota">Esquema didáctico, no es una imagen de paciente.${c.caja?(/^tc-(aorta-tor|politrauma|mmii)$/.test(e.id)?" El recorrido completo sigue fuera de este esquema: miralo en la figura de arriba.":""):esTC(e)?" En tomografía este plano se arma al reconstruir el volumen.":" La línea gruesa marca el corte central."}</p>`}
-function fichaTC(e){
-  let h="";
-  if(e.adq){const a=ADQ[e.adq], s=tiempo(e.largo,a.det,a.hp,a.rot), rap=tiempo(e.largo,a.det,23,a.rot);
-    let x=`<div class="num">${[["Tensión",a.kv+" kV"],["Exposición",e.exp||a.exp],["Detector","16 x "+fmt(a.det,a.det<1?1:0)+" mm"],["Rotación",fmt(a.rot,2)+" s"],["Helical pitch",a.hp+" ("+fmt(a.hp/16,2)+")"],["Tiempo estimado",Math.round(s)+" s para "+fmt(e.largo/10)+" cm"]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join("")}</div>
-    <p class="nota">${a.ref?"Punto de partida: "+a.ref+".":"Valores orientativos para un equipo de 16 filas."} Confirmá con los protocolos cargados en tu consola.</p>`;
-    if(s>15&&a.hp<23&&/Tórax|Abdomen|Guardia/.test(e.r))x+=`<p class="av">Apnea larga. Con helical pitch 23 baja a unos ${Math.round(rap)} s, con algo más de ruido.</p>`;
+  if(c.caja)f=fig({f:"t-"+c.topo+"1",n:"Escanograma frontal"},null,c.caja,"Escanograma frontal")+fig({f:"t-"+c.topo+"0",n:"Escanograma lateral"},null,c.caja,"Escanograma lateral");
+  else{const vs=[...new Set(c.l.map(o=>o[0]))],r=x.L.v.findIndex(v=>v.n===c.p);
+    f=vs.map(i=>fig(x.L.v[i],c.l.filter(o=>o[0]===i),null,`Sobre el ${x.L.v[i].n.toLowerCase()}`)).join("")+(r>=0&&!vs.includes(r)?fig(x.L.v[r],null,null,`Así se ve el corte ${c.p.toLowerCase()}`):"")}
+  const capa=(k,n,v)=>`<button data-capa="${k}" aria-pressed="${v}">${n}</button>`;
+  return `<div class="tabs">${x.t.map((q,i)=>`<button data-plano="${i}" style="--c:${col(q.p)}" aria-pressed="${i===plano}">${esc(q.p)}</button>`).join("")}</div>${c.caja?"":`<div class="capas">${capa("cor","Líneas de corte",verCortes)}${capa("ref","Referencias",verRefs)}</div>`}<div class="loc">${f}</div>
+  <dl><dt>${c.caja?"Qué abarca":"Cómo se angula"}</dt><dd>${esc(c.t)}</dd><dt>${c.caja?"Centrado":"Cobertura"}</dt><dd>${esc(c.f)}</dd></dl><p class="nota">${c.caja?"Escanograma simulado a partir de una tomografía real.":`${!esTC(porId[id])&&x.L.m==="TC"?"Imagen real de tomografía usada como referencia: no hay una resonancia de uso libre de esta zona. ":"Imagen real de una colección abierta, sin datos del paciente. "}${esTC(porId[id])?"En tomografía este plano se arma al reconstruir el volumen.":"La línea gruesa marca el corte central."}`} Ajustá los ángulos a cada paciente. Créditos en Mis cosas.</p>`}
+/* ---------- Datos propios: ef(id) mezcla el original con lo que editó la persona ---------- */
+const filaSec=([p,k,c,n])=>{const s=SEC[k];return{p,n:s[0],tr:s[1],te:s[2],c,o:[n,s[3]].filter(Boolean).join(". "),k}};
+const BASE={};
+const base=id=>BASE[id]||(BASE[id]=(e=>{const a=e.adq&&ADQ[e.adq],b={ind:e.ind,cen:e.cen,ran:e.ran,pos:e.pos,prep:e.prep||"",tips:e.tips,err:e.err,plan:PLAN[PLANDE[id]]||[],extra:e.extra||[]};
+  if(esTC(e))Object.assign(b,{adq:a?{kv:a.kv+"",exp:e.exp||a.exp,det:fmt(a.det,a.det<1?1:0),rot:fmt(a.rot,2),hp:a.hp+"",largo:fmt(e.largo/10,e.largo%10?1:0)}:null,fases:e.fases||[],rec:e.rec});
+  else Object.assign(b,{bob:e.bob,seq:e.seq.map(filaSec),gd:e.gd,acr:e.acr||""});return b})(porId[id]));
+const ef=id=>({...base(id),...(datos.edic[id]?.v||{})});
+const txt=(x,n=4000)=>typeof x==="string"?x.slice(0,n):"";
+// Acepta solo campos conocidos y con la forma esperada (copias pegadas, datos de la cuenta)
+function limpia(id,v){const b=base(id),o={};if(!v||typeof v!=="object")return o;
+  for(const k in b){const x=v[k];if(x===undefined||x===null||b[k]===null)continue;
+    if(typeof b[k]==="string"){if(typeof x==="string")o[k]=txt(x)}
+    else if(k==="adq"){if(typeof x==="object")o[k]=Object.fromEntries(Object.keys(b.adq).map(c=>[c,txt(x[c],80)]))}
+    else if(!Array.isArray(x))continue;
+    else if(k==="seq")o[k]=x.filter(f=>f&&typeof f==="object").slice(0,40).map(f=>Object.fromEntries(["p","n","tr","te","c","o","k"].map(c=>[c,txt(f[c],400)])));
+    else if(k==="fases")o[k]=x.filter(Array.isArray).slice(0,20).map(f=>[0,1,2].map(i=>txt(f[i],400)));
+    else if(k==="plan")o[k]=b.plan.map((p,i)=>[p[0],txt(x[i]?.[1])||p[1],txt(x[i]?.[2])||p[2]]);
+    else if(k==="extra")o[k]=b.extra.map((p,i)=>[p[0],Array.isArray(x[i]?.[1])?x[i][1].map(q=>txt(q)).filter(Boolean):p[1]]);
+    else o[k]=x.map(q=>txt(q)).filter(Boolean).slice(0,60)}
+  return o}
+const editado=id=>Object.keys(datos.edic[id]?.v||{}).length>0;
+const nro=t=>parseFloat(String(t).replace(",","."));
+const colSec=f=>COLSEC[f.k]||([[/flair/i,"#b39dff"],[/dif|dwi/i,"#5fe3a1"],[/swi|t2\*|eco/i,"#ff7d9c"],[/tof|fase/i,"#ffb05c"],[/stir|tard/i,"#ffd84d"],[/pd|dp/i,"#5fdcd6"],[/t1|vibe/i,"#e79bf5"],[/t2|cine|haste/i,"#5cb8ff"]].find(r=>r[0].test(f.n))||[0,"#9fb6cc"])[1];
+const lis=a=>li(a.map(esc)), baja=t=>/^[A-Z]{2}|^[A-Z] /.test(t)?t:t.charAt(0).toLowerCase()+t.slice(1);
+function fichaTC(e,id){
+  let h="";const a=e.adq, orig=ADQ[porId[id].adq], prop=!!datos.edic[id]?.v.adq;
+  if(a){const det=nro(a.det),hp=nro(a.hp),rot=nro(a.rot),cm=nro(a.largo),s=tiempo(cm*10,det,hp,rot),rap=tiempo(cm*10,det,23,rot),c=[["Tensión",a.kv+(/^[\d.,]+$/.test(a.kv)?" kV":"")],["Exposición",a.exp],["Detector","16 x "+a.det+" mm"],["Rotación",a.rot+" s"],["Helical pitch",a.hp+(hp>0?" ("+fmt(hp/16,2)+")":"")]];
+    if(isFinite(s)&&s>0)c.push(["Tiempo estimado",Math.round(s)+" s para "+a.largo+" cm"]);
+    let x=`<div class="num">${c.map(([k,v])=>`<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}</div>
+    <p class="nota">${prop?"Valores cargados por vos.":(orig.ref?"Punto de partida: "+orig.ref+".":"Valores orientativos para un equipo de 16 filas.")+" Confirmá con los protocolos cargados en tu consola."}</p>`;
+    if(s>15&&hp<23&&/Tórax|Abdomen|Guardia/.test(porId[id].r))x+=`<p class="av">Apnea larga. Con helical pitch 23 baja a unos ${Math.round(rap)} s, con algo más de ruido.</p>`;
     h+=pan("Adquisición",x)}
-  if(e.fases)h+=pan("Contraste y fases",e.fases.map(f=>`<div class="sec"><h3>${f[0]}: ${f[1].charAt(0).toLowerCase()+f[1].slice(1)}</h3>${f[2]?`<p>${f[2]}</p>`:""}</div>`).join(""));
-  if(e.rec.length)h+=pan("Reconstrucciones",li(e.rec));
+  if(e.fases.length)h+=pan("Contraste y fases",e.fases.map(f=>`<div class="sec"><h3>${esc(f[0])}${f[1]?": "+esc(baja(f[1])):""}</h3>${f[2]?`<p>${esc(f[2])}</p>`:""}</div>`).join(""));
+  if(e.rec.length)h+=pan("Reconstrucciones",lis(e.rec));
   return h}
 function fichaRM(e){
-  return pan("Secuencias",e.seq.map(([p,k,c,n])=>{const s=SEC[k];return `<div class="sec"><div class="t"><span class="chip" style="--k:${COLSEC[k]}">${s[0]}</span><h3>${p}</h3></div><p class="v"><span>TR <b>${s[1]}</b></span><span>TE <b>${s[2]}</b></span><span>Corte <b>${c}${/mm/.test(c)?"":" mm"}</b></span></p>${n||s[3]?`<p>${[n,s[3]].filter(Boolean).join(". ")}</p>`:""}</div>`}).join("")+`<p class="nota">TR y TE en ms. Corte: espesor / separación. Valores orientativos a 1,5 T; mandan los protocolos cargados en tu equipo.</p>`)+(e.acr?pan("Mínimo de calidad del ACR",`<p>${e.acr}</p>`):"")+pan("Gadolinio",`<p>${e.gd}</p>`)}
-function ficha(e,q){
-  if(!q)plano=0; datos.modo=esTC(e)?"tc":"rm"; datos.vistos=[e.id,...datos.vistos.filter(i=>i!==e.id)].slice(0,12); local();
-  band.innerHTML=`<div class="in"><div class="cab"><a href="#estudios">‹ Estudios</a>${estrella(e.id)}</div><h1>${esc(e.n)}</h1>
-  <div class="ficha">${figura(e)}<dl>${e.bob?`<dt>Bobina</dt><dd>${e.bob}</dd>`:""}<dt>Centrado</dt><dd>${e.cen}</dd><dt>Rango</dt><dd>${e.ran}</dd></dl></div></div>`;
-  const pl=planos(e);
-  main.innerHTML=(pl?`<section class="pan"><h2>Planificación</h2><div id="planos">${pl}</div></section>`:"")+pan("Posición y preparación",`<p>${e.pos}</p>${e.prep?`<p>${e.prep}</p>`:""}<p class="nota">Se pide por: ${/^[A-Z]{2}/.test(e.ind)?e.ind:e.ind.charAt(0).toLowerCase()+e.ind.slice(1)}</p>`)+(esTC(e)?fichaTC(e):fichaRM(e))+pan("Consejos",li(e.tips),"tip")+pan("Errores comunes",li(e.err),"err")+
-  `<section class="pan"><h2><label for="nota" style="font:inherit">Mis notas</label></h2><textarea id="nota" data-id="${e.id}" placeholder="Lo que usa tu servicio: kV, mA, volumen, retardo, secuencias.">${esc(datos.notas[e.id]?.t||"")}</textarea><div class="est" id="est" role="status"></div></section>`;
+  return pan("Secuencias",e.seq.map(f=>`<div class="sec"><div class="t"><span class="chip" style="--k:${colSec(f)}">${esc(f.n)}</span><h3>${esc(f.p)}</h3></div><p class="v">${f.tr?`<span>TR <b>${esc(f.tr)}</b></span>`:""}${f.te?`<span>TE <b>${esc(f.te)}</b></span>`:""}${f.c?`<span>Corte <b>${esc(f.c)}${/mm/.test(f.c)?"":" mm"}</b></span>`:""}</p>${f.o?`<p>${esc(f.o)}</p>`:""}</div>`).join("")+`<p class="nota">TR y TE en ms. Corte: espesor / separación. Valores orientativos a 1,5 T; mandan los protocolos cargados en tu equipo.</p>`)+(e.acr?pan("Mínimo de calidad del ACR",`<p>${esc(e.acr)}</p>`):"")+pan("Gadolinio",`<p>${esc(e.gd)}</p>`)}
+let editando=null;
+function ficha(E,q){
+  const id=E.id,e=ef(id); if(!q){plano=0;editando=borrador()?.id===id?id:null} datos.modo=esTC(E)?"tc":"rm"; datos.vistos=[id,...datos.vistos.filter(i=>i!==id)].slice(0,12); local();
+  if(editando===id)return editor(E);
+  band.innerHTML=`<div class="in"><div class="cab"><a href="#estudios">‹ Estudios</a>${estrella(id)}</div><h1>${esc(E.n)}</h1>${editado(id)?'<p class="marca">Con datos de tu servicio</p>':""}
+  <div class="ficha">${figura(E)}<dl>${e.bob?`<dt>Bobina</dt><dd>${esc(e.bob)}</dd>`:""}<dt>Centrado</dt><dd>${esc(e.cen)}</dd><dt>Rango</dt><dd>${esc(e.ran)}</dd></dl></div><button class="btn" id="editar">Editar protocolo</button></div>`;
+  const pl=planos(id);
+  main.innerHTML=(pl?`<section class="pan"><h2>Planificación</h2><div id="planos">${pl}</div></section>`:"")+pan("Posición y preparación",`<p>${esc(e.pos)}</p>${e.prep?`<p>${esc(e.prep)}</p>`:""}<p class="nota">Se pide por: ${esc(baja(e.ind))}</p>`)+(esTC(E)?fichaTC(e,id):fichaRM(e))+e.extra.map(x=>x[1].length?pan(esc(x[0]),lis(x[1])):"").join("")+(e.tips.length?pan("Consejos",lis(e.tips),"tip"):"")+(e.err.length?pan("Errores comunes",lis(e.err),"err"):"")+
+  `<section class="pan"><h2><label for="nota" style="font:inherit">Mis notas</label></h2><textarea id="nota" data-id="${id}" placeholder="Lo que quieras recordar de este estudio.">${esc(datos.notas[id]?.t||"")}</textarea><div class="est" id="est" role="status"></div></section>`;
 }
+
+/* ---------- Editor ---------- */
+const BORR="guia-tc-rm-borrador";
+const borrador=()=>{try{const b=JSON.parse(localStorage.getItem(BORR)||"null");return b&&porId[b.id]?b:null}catch{return null}};
+const sinBorrador=()=>{try{localStorage.removeItem(BORR)}catch{}};
+const ta=(c,t,v,ay)=>`<label class="ed">${t}${ay?`<small>${ay}</small>`:""}<textarea data-c="${c}" rows="${Math.min(12,Math.max(2,String(v).split("\n").reduce((n,l)=>n+Math.ceil((l.length+1)/38),0)))}">${esc(v)}</textarea></label>`;
+const inp=(c,t,v,a="")=>`<label class="ed">${t}<input data-c="${c}" value="${esc(v)}" ${a}></label>`;
+const FSEC=[["p","Plano"],["n","Secuencia"],["tr","TR (ms)"],["te","TE (ms)"],["c","Corte / separación (mm)"],["o","Nota"]], FFAS=[["0","Fase"],["1","Retardo"],["2","Volumen, caudal y nota"]];
+const filaEd=(g,f,cs)=>`<fieldset class="fila" data-g="${g}" data-k="${esc(f.k||"")}">${cs.map(([c,t])=>/nota/i.test(t)?ta(c,t,f[c]??""):inp(c,t,f[c]??"")).join("")}<div class="mov"><button data-mv="-1" aria-label="Subir">Subir</button><button data-mv="1" aria-label="Bajar">Bajar</button><button data-mv="0">Quitar</button></div></fieldset>`;
+function editor(E){const id=E.id,b=borrador(),e={...base(id),...(b?.id===id?limpia(id,b.v):datos.edic[id]?.v||{})},tc=esTC(E);
+  band.innerHTML=`<div class="in"><div class="cab"><a href="#estudios">‹ Estudios</a></div><h1>Editar <em>${esc(E.n)}</em></h1><p style="margin:8px 0 0">Cambiá lo que use tu servicio. Las actualizaciones de la app no borran tus cambios.</p></div>`;
+  main.innerHTML=`<form id="edf" autocomplete="off">`+
+  (e.adq?pan("Adquisición",`<div class="campos">${inp("adq.kv","Tensión (kV)",e.adq.kv)}${inp("adq.det","Detector (mm por fila)",e.adq.det,'inputmode="decimal"')}${inp("adq.rot","Rotación (s)",e.adq.rot,'inputmode="decimal"')}${inp("adq.hp","Helical pitch",e.adq.hp,'inputmode="decimal"')}${inp("adq.largo","Recorrido (cm)",e.adq.largo,'inputmode="decimal"')}</div>${inp("adq.exp","Exposición (mA o modulación)",e.adq.exp)}`):"")+
+  (tc?pan("Contraste y fases",`<div id="g-fases">${e.fases.map(f=>filaEd("fases",f,FFAS)).join("")}</div><button class="btn s" data-mas="fases">Agregar fase</button>`)+pan("Reconstrucciones",ta("rec","Espesor, filtro y ventana",e.rec.join("\n"),"Una por renglón")):
+   pan("Secuencias",`<div id="g-seq">${e.seq.map(f=>filaEd("seq",f,FSEC)).join("")}</div><button class="btn s" data-mas="seq">Agregar secuencia</button>`)+pan("Bobina y gadolinio",ta("bob","Bobina",e.bob)+ta("gd","Gadolinio",e.gd)+ta("acr","Mínimo de calidad",e.acr)))+
+  pan("Posición y rango",ta("pos","Posición",e.pos)+ta("prep","Preparación",e.prep)+ta("cen","Centrado",e.cen)+ta("ran","Rango",e.ran)+ta("ind","Se pide por",e.ind))+
+  (e.plan.length?pan("Planificación",e.plan.map((p,i)=>ta(`plan.${i}.1`,`${esc(p[0])}: cómo se angula`,p[1])+ta(`plan.${i}.2`,`${esc(p[0])}: cobertura`,p[2])).join("")):"")+
+  (e.extra.length?pan("Más información",e.extra.map((x,i)=>ta(`extra.${i}`,esc(x[0]),x[1].join("\n"),"Una por renglón")).join("")):"")+
+  pan("Consejos y errores",ta("tips","Consejos",e.tips.join("\n"),"Uno por renglón")+ta("err","Errores comunes",e.err.join("\n"),"Uno por renglón"))+
+  `<div class="est" id="est" role="status">${b?.id===id?"Recuperé cambios que no habías guardado.":""}</div><div class="barra"><button class="btn" id="edok">Guardar</button><button class="btn s" id="edno">Cancelar</button>${editado(id)?'<button class="btn s" id="edor">Volver al original</button>':""}</div></form>`}
+function leer(id){const b=base(id),o={},f=$("edf"),g=c=>f.querySelector(`[data-c="${c}"]`)?.value.trim(),ren=c=>g(c).split("\n").map(x=>x.trim()).filter(Boolean),filas=(n,c)=>[...f.querySelectorAll(`[data-g="${n}"]`)].map(s=>({k:s.dataset.k,...Object.fromEntries(c.map(([q])=>[q,s.querySelector(`[data-c="${q}"]`).value.replace(/\s+/g," ").trim()]))})).filter(x=>c.some(([q])=>x[q]));
+  for(const k in b){if(b[k]===null)continue;
+    if(k==="adq")o.adq=Object.fromEntries(Object.keys(b.adq).map(c=>[c,g("adq."+c)]));
+    else if(k==="fases")o.fases=filas("fases",FFAS).map(x=>[x[0],x[1],x[2]]);
+    else if(k==="seq")o.seq=filas("seq",FSEC);
+    else if(k==="plan")o.plan=b.plan.map((p,i)=>[p[0],g(`plan.${i}.1`)||p[1],g(`plan.${i}.2`)||p[2]]);
+    else if(k==="extra")o.extra=b.extra.map((x,i)=>[x[0],ren(`extra.${i}`)]);
+    else o[k]=Array.isArray(b[k])?ren(k):g(k)}
+  // Se guarda solo lo que cambió: lo demás sigue recibiendo mejoras
+  const l=limpia(id,o),B=limpia(id,b),ord=x=>JSON.stringify(x,x&&!Array.isArray(x)&&typeof x==="object"?Object.keys(x).sort():undefined),plana=x=>Array.isArray(x)?x.map(y=>y&&typeof y==="object"&&!Array.isArray(y)?FSEC.map(([q])=>y[q]):y):x;
+  for(const k in l)if(ord(plana(l[k]))===ord(plana(B[k])))delete l[k];
+  return l}
+const guardaBorr=()=>{if(editando&&$("edf"))try{localStorage.setItem(BORR,JSON.stringify({id:editando,v:leer(editando)}))}catch{}};
+function cierraEd(msj){sinBorrador();editando=null;pintar(true);scrollTo(0,0);if(msj)aviso(msj)}
+let tAv;const aviso=t=>{const e=$("aviso");e.textContent=t;e.hidden=false;clearTimeout(tAv);tAv=setTimeout(()=>e.hidden=true,3500)};
 const SECINFO=[["T1","#e79bf5","Anatomía","Líquido oscuro, grasa brillante. La sustancia blanca se ve más clara que la gris. Es la base para comparar antes y después del gadolinio."],["T2","#5cb8ff","Patología","Líquido brillante. Edema, tumores e inflamación suelen verse claros. La sustancia gris se ve más clara que la blanca."],["FLAIR","#b39dff","Lesiones junto al líquido","Es un T2 con el líquido cefalorraquídeo apagado. Destaca placas, gliosis e isquemia subaguda cerca de los ventrículos."],["DWI","#5fe3a1","Isquemia aguda","Brilla donde el agua se mueve menos: infarto reciente, absceso, tumor muy celular. Se lee siempre junto con el ADC."],["ADC","#ffd84d","Confirmación","Mapa que acompaña a la difusión. La restricción verdadera se ve oscura; si también brilla, es efecto T2."],["SWI y T2*","#ff7d9c","Sangre y calcio","Se ven muy oscuros los productos de la sangre, el calcio y las venas. Útil en trauma, microsangrados y cavernomas."],["PD","#5fdcd6","Articulaciones","Buen detalle de meniscos, cartílago y ligamentos. Con saturación grasa muestra además el edema óseo."],["STIR","#ffd84d","Edema con grasa apagada","Anula la grasa de manera pareja, incluso cerca de metal o lejos del centro. No se usa después del gadolinio: puede apagar el realce."],["TOF","#ffb05c","Arterias sin contraste","La sangre que entra al corte brilla. Funciona mejor perpendicular al flujo; el flujo lento puede perderse."]];
 function secuencias(){datos.modo="rm";band.innerHTML='<div class="in"><div class="cab"><a href="#estudios">‹ Estudios</a></div><h1>Qué muestra <em>cada secuencia</em></h1></div>';
   main.innerHTML=SECINFO.map(s=>`<section class="pan"><div class="sec"><div class="t"><span class="chip" style="--k:${s[1]}">${s[0]}</span><h3>${s[2]}</h3></div><p>${s[3]}</p></div></section>`).join("")+pan("T1 y T2 de un vistazo",tabla([["Tejido","T1","T2"],["Líquido","Oscuro","Brillante"],["Grasa","Brillante","Brillante en TSE"],["Sustancia blanca","Más clara","Más oscura"],["Sustancia gris","Más oscura","Más clara"],["Edema","Oscuro","Brillante"],["Hueso cortical y aire","Oscuro","Oscuro"]]))}
@@ -187,16 +248,24 @@ function cuentas(){
 }
 function mio(){titulo("Mis cosas","Notas, favoritos y datos de tus equipos.");
   const n=TODOS.filter(e=>datos.notas[e.id]?.t), f=TODOS.filter(e=>datos.fav[e.id]?.v);
-  main.innerHTML=`<section class="pan"><h2>Notas</h2>${n.length?lista(n):'<p class="vacio">Todavía no escribiste notas. Abrí un estudio y anotá abajo los valores de tu servicio.</p>'}
+  const ed=TODOS.filter(e=>editado(e.id));
+  main.innerHTML=`<section class="pan"><h2>Protocolos editados</h2>${ed.length?lista(ed):'<p class="vacio">Abrí un estudio y tocá Editar protocolo para cargar los valores de tu servicio.</p>'}</section><section class="pan"><h2>Notas</h2>${n.length?lista(n):'<p class="vacio">Todavía no escribiste notas. Abrí un estudio y anotá abajo los valores de tu servicio.</p>'}
   </section><section class="pan tip"><h2>Favoritos</h2>${f.length?lista(f):'<p class="vacio">Tocá la estrella de un estudio para tenerlo acá.</p>'}</section>
   ${Object.values(EQUIPOS).map(e=>`<section class="pan"><h2>${e.n}</h2><table class="dosc"><tbody>${e.d.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</tbody></table>${li(e.p)}</section>`).join("")}
-  <section class="pan"><h2><label for="resp" style="font:inherit">Copia de seguridad</label></h2><p>Copiá este texto y guardalo, o pegá uno anterior para recuperar tus notas y favoritos.</p><textarea id="resp"></textarea><div class="est" id="est" role="status"></div><button class="btn" id="copiar">Copiar mis notas</button><button class="btn s" id="recuperar">Recuperar</button></section>
+  <section class="pan"><h2><label for="resp" style="font:inherit">Copia de seguridad</label></h2><p>Copiá este texto y guardalo, o pegá uno anterior para recuperar tus notas, favoritos y protocolos editados.</p><textarea id="resp"></textarea><div class="est" id="est" role="status"></div><button class="btn" id="copiar">Copiar mis datos</button><button class="btn s" id="recuperar">Recuperar</button></section>
+  <section class="pan"><h2>Imágenes</h2><p>Son estudios reales de colecciones abiertas, publicados sin datos personales. Se recortaron y se les agregaron líneas y nombres.</p><ul>${CREDITOS.map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>: ${x[2]}</li>`).join("")}</ul></section>
   <section class="pan"><h2>Fuentes</h2><ul>${FUENTES.map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a></li>`).join("")}</ul><p>Los tiempos de contraste, las secuencias y los valores que no citan una fuente en la ficha son orientativos, de práctica habitual, y necesitan validación de tu servicio.</p></section>`}
 
 /* ---------- Navegación ---------- */
+const cp=(l,u)=>`licencia <a href="https://creativecommons.org/licenses/${u}/" target="_blank" rel="noopener">${l}</a>`, CREDITOS=[
+["Visible Human Project, National Library of Medicine","https://www.nlm.nih.gov/research/visible/visible_human.html","tomografía de cuerpo entero de una donante, sin contraste. NCI Imaging Data Commons, "+cp("CC BY 4.0","by/4.0")],
+["NCI Imaging Data Commons","https://portal.imaging.datacommons.cancer.gov/","colecciones CMB-MML, CMB-PCA, Vestibular-Schwannoma-SEG, EAY131, CPTAC-PDA, CPTAC-CM e ISPY2, "+cp("CC BY 4.0","by/4.0")],
+["TCGA-UCEC y PROSTATEx","https://www.cancerimagingarchive.net/","pelvis femenina y próstata, "+cp("CC BY 3.0","by/3.0")],
+["Medical Segmentation Decathlon, King's College London","http://medicaldecathlon.com/","corazón. Estas imágenes adaptadas se comparten con la misma licencia, "+cp("CC BY-SA 4.0","by-sa/4.0")],
+["Lausanne TOF-MRA Aneurysm Cohort, Di Noto y col.","https://openneuro.org/datasets/ds003949","angiografía cerebral, "+cp("CC0","zero/1.0").replace("licenses","publicdomain")]];
 const VISTAS={estudios:["Estudios",inicio,"M4 6h16M4 12h16M4 18h10"],contraste:["Contraste",contraste,"M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"],seguridad:["Seguridad",seguridad,"M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4"],calcular:["Calcular",calcular,"M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"],mio:["Mis cosas",mio,"M6 3h12v18l-6-4-6 4z"]}, OCULTAS={secuencias};
 const vista=()=>location.hash.slice(1)||"estudios";
-let sube={};let ant=null;
+let tBor=0,sube={};let ant=null;
 function pintar(quieto){
   const v=vista(), y=scrollY; if(ant&&!quieto)sube[ant]=y;
   const e=porId[v]; if(e)ficha(e,quieto);else if(OCULTAS[v])OCULTAS[v]();else(VISTAS[v]||VISTAS.estudios)[1]();
@@ -207,24 +276,37 @@ function pintar(quieto){
 addEventListener("hashchange",()=>pintar());
 history.scrollRestoration="manual";
 document.addEventListener("click",ev=>{
-  const b=ev.target.closest("[data-fav],[data-modo],[data-r],[data-plano],#instalar,#borrar,#zlimpia,#copiar,#recuperar"); if(!b)return;
+  const b=ev.target.closest("[data-fav],[data-modo],[data-r],[data-plano],[data-capa],[data-mas],[data-mv],#editar,#edok,#edno,#edor,#instalar,#borrar,#zlimpia,#copiar,#recuperar"); if(!b)return;
   if(b.dataset.fav){const i=b.dataset.fav,v=!datos.fav[i]?.v;datos.fav[i]={v,m:Date.now()};document.querySelectorAll(`[data-fav="${i}"]`).forEach(x=>x.setAttribute("aria-pressed",v));guardar(i)}
   else if(b.dataset.modo){datos.modo=b.dataset.modo;reg=null;local();pintar(true)}
   else if(b.dataset.r!==undefined){reg=b.dataset.r&&b.dataset.r!==reg?b.dataset.r:null;inicio()}
-  else if(b.dataset.plano){plano=+b.dataset.plano;$("planos").innerHTML=planos(porId[vista()])}
+  else if(b.dataset.plano){plano=+b.dataset.plano;$("planos").innerHTML=planos(vista())}
+  else if(b.dataset.capa){if(b.dataset.capa==="ref")verRefs=!verRefs;else verCortes=!verCortes;$("planos").innerHTML=planos(vista())}
+  else if(b.id==="editar"){editando=vista();pintar(true);scrollTo(0,0)}
+  else if(b.dataset.mas){ev.preventDefault();const g=b.dataset.mas;$("g-"+g).insertAdjacentHTML("beforeend",filaEd(g,{},g==="seq"?FSEC:FFAS));$("g-"+g).lastElementChild.querySelector("input").focus()}
+  else if(b.dataset.mv){ev.preventDefault();const f=b.closest(".fila"),m=+b.dataset.mv;if(!m)f.remove();else if(m<0)f.previousElementSibling?.before(f);else f.nextElementSibling?.after(f);guardaBorr()}
+  else if(b.id==="edno"){ev.preventDefault();cierraEd()}
+  else if(b.id==="edok"){ev.preventDefault();const id=editando,antes=datos.edic[id];datos.edic[id]={v:leer(id),m:Date.now()};
+    if(!local()){if(antes)datos.edic[id]=antes;else delete datos.edic[id];estado("No se pudo guardar: el teléfono no tiene espacio o bloquea el almacenamiento.");return}
+    guardar(id);cierraEd("Protocolo guardado.")}
+  else if(b.id==="edor"){ev.preventDefault();if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Tocá de nuevo para borrar tus cambios";return}const id=editando;datos.edic[id]={v:{},m:Date.now()};local();guardar(id);cierraEd("Volviste al protocolo original.")}
   else if(b.id==="instalar")instalar();
   else if(b.id==="borrar"){q="";inicio();$("q").focus()}
   else if(b.id==="zlimpia"){document.querySelectorAll(".chk input").forEach(i=>i.checked=false);tamizar();scrollTo(0,0)}
-  else if(b.id==="copiar"){const t=JSON.stringify({notas:datos.notas,fav:datos.fav});$("resp").value=t;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>estado("Copiado."),()=>{$("resp").select();estado("Seleccionado: copialo a mano.")})}
-  else if(b.id==="recuperar"){try{const d=JSON.parse($("resp").value);if(!d.notas||!d.fav)throw 0;let n=0;
-      for(const i in porId){const a=d.notas[i],f=d.fav[i];if(a&&typeof a.t==="string"){datos.notas[i]={t:a.t,m:Date.now()};n++}if(f&&typeof f.v==="boolean")datos.fav[i]={v:f.v,m:Date.now()};if(a||f)guardar(i)}
-      mio();estado("Recuperado. Notas: "+n+".")}catch{estado("Ese texto no es una copia válida.")}}
+  else if(b.id==="copiar"){const t=JSON.stringify({notas:datos.notas,fav:datos.fav,edic:Object.fromEntries(Object.keys(datos.edic).filter(editado).map(i=>[i,datos.edic[i]]))});$("resp").value=t;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>estado("Copiado."),()=>{$("resp").select();estado("Seleccionado: copialo a mano.")})}
+  else if(b.id==="recuperar"){try{const d=JSON.parse($("resp").value);if(!d.notas||!d.fav)throw 0;let n=0,p=0;
+      for(const i in porId){const a=d.notas[i],f=d.fav[i];if(a&&typeof a.t==="string"){datos.notas[i]={t:a.t,m:Date.now()};n++}if(f&&typeof f.v==="boolean")datos.fav[i]={v:f.v,m:Date.now()};const x=d.edic?.[i];if(x?.v){datos.edic[i]={v:limpia(i,x.v),m:Date.now()};p++}if(a||f||x)guardar(i)}
+      mio();estado("Recuperado. Notas: "+n+". Protocolos editados: "+p+".")}catch{estado("Ese texto no es una copia válida.")}}
 });
 document.addEventListener("input",ev=>{const t=ev.target;
   if(t.id==="q"){q=t.value;$("mapa").hidden=!!q;$("borrar").hidden=!q;resultados()}
+  else if(t.closest("#edf")){clearTimeout(tBor);tBor=setTimeout(guardaBorr,400)}
   else if(t.id==="nota"){datos.notas[t.dataset.id]={t:t.value,m:Date.now()};guardar(t.dataset.id)}
   else if(t.closest(".chk"))tamizar();
   else if(vista()==="calcular")cuentas()});
+document.addEventListener("submit",e=>e.preventDefault());
+addEventListener("pagehide",guardaBorr);
+if(borrador()&&vista()===borrador().id)editando=vista();
 pintar(true);conectar();
 if("serviceWorker"in navigator&&location.protocol==="https:"&&!window.claude&&self===top)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }

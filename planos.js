@@ -1,209 +1,154 @@
-/* Esquemas propios de localizadores (200 x 200) y planificación de cortes por región.
-   Sagital: anterior a la izquierda. Axial y coronal: derecha del paciente a la izquierda de la imagen. */
-const E=(x,y,a,b,f,r=0)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"${r?` transform="rotate(${r} ${x} ${y})"`:""}/>`;
-const P=(d,f)=>`<path d="${d}" fill="${f}"/>`;
-const L=(d,c,w=3)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const R=(x,y,w,h,f,a=0,r=2)=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="${r}" fill="${f}"${a?` transform="rotate(${a} ${x} ${y})"`:""}/>`;
-const PI="#55616e",MU="#29333e",GR="#8b97a4",HU="#c3cdd7",LI="#eef4f9",OR="#6c7885",AI="#05080d",CO="#dfe7ee";
-const esp=(x,f)=>f(x)+f(200-x); // simétrico
-// vértebras: [x,y,giro]
-const VC=[[112,66,-8],[110,80,-6],[108,94,-3],[107,108,0],[108,122,4],[110,136,8],[114,150,12],[119,165,14],[124,181,15]];
-const VD=[...Array(13)].map((_,i)=>{const t=i/12;return[92+34*Math.sin(Math.PI*(t*.95+.03)),12+i*14.6,16-32*t]});
-const VL=[[116,14,-10],[110,38,-8],[104,62,-4],[100,86,0],[99,111,6],[103,136,14]];
-const vert=(v,w,h)=>v.map(([x,y,a])=>R(x,y,w,h,HU,a)).join("");
-const canal=(v,d,w,c)=>L("M"+v.map(([x,y])=>`${x+d} ${y}`).join("L"),c,w);
-const VISTA={
-cabSag:()=>P("M60 152C48 152 44 143 46 135L42 129 46 123 42 118 33 113 44 92C40 48 70 16 112 16 158 16 184 52 179 94 177 118 166 130 160 142L166 200H96L92 170Z",PI)+P("M50 92C48 52 74 24 112 24 152 24 175 54 171 92 170 108 160 120 146 132L118 130 96 108 66 102Z",CO)+P("M55 90C53 55 78 30 112 30 148 30 168 56 166 86 165 100 158 106 148 106 120 102 84 106 64 99Z",GR)+L("M66 62Q76 58 78 46M92 50Q100 46 98 34M122 50Q130 44 126 34M146 62Q156 58 154 48M150 82Q160 82 164 76",MU,2)+L("M84 85C81 66 100 59 116 61 133 63 143 74 138 85",LI,7)+P("M90 86C92 72 124 70 132 84 118 80 104 82 90 86Z",AI)+E(110,86,9,6,OR)+E(146,117,18,13,OR)+L("M136 117H160M146 107V127",MU,1.5)+P("M111 90C104 99 105 111 113 120L120 200H130L125 120C130 108 126 97 120 90Z",HU)+L("M134 132L137 200",LI,3)+P("M58 100L92 106 88 122 52 122Z",AI)+L("M50 123H88",HU,3)+E(68,136,20,9,OR)+E(98,107,4,3.4,LI)+P("M90 124Q98 122 98 134L100 200H92Z",AI)+[[110,142],[110,158],[111,174],[112,190]].map(([x,y])=>R(x,y,13,12,HU)).join(""),
-cabSagH:()=>VISTA.cabSag()+E(112,102,20,5,LI,-28),
-cabCor:()=>E(100,90,68,76,PI)+P("M60 150H140L150 200H50Z",PI)+E(100,86,62,68,CO)+E(100,84,57,62,GR)+L("M100 24V66",MU,2)+esp(100,()=>"")+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+L("M14 34Q20 46 12 54M34 40Q34 54 42 58M56 76Q38 78 28 86",MU,2)+P("M2 68Q14 60 18 66 10 74 3 82Z",AI)+E(13,90,9,8,OR)+E(34,112,18,13,OR)+E(24,111,6,3.4,LI)+L("M10 122H34",AI,5)+P("M20 126L48 122 44 142 22 146Z",HU)+"</g>").join("")+P("M92 92H108L106 150H94Z",HU)+E(100,132,24,12,OR)+R(100,176,20,46,HU),
-cabAx:()=>E(100,100,66,84,PI)+E(100,100,60,78,CO)+E(100,100,55,73,GR)+L("M100 28V62M100 140V172",MU,2)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+P("M2 74Q14 58 20 62 14 82 4 92Z",AI)+P("M8 122Q18 116 26 140 14 142 8 122Z",AI)+E(15,98,8,14,OR,-18)+E(26,92,5,16,OR,-20)+L("M54 88Q40 92 38 104M20 36Q24 46 16 52M42 56Q36 62 42 70M50 128Q42 128 38 136M26 158Q24 150 16 150",MU,2)+"</g>").join(""),
-cabBase:()=>P("M100 12C86 12 84 24 66 28 40 36 34 70 36 100 38 150 66 186 100 186 134 186 162 150 164 100 166 70 160 36 134 28 116 24 114 12 100 12Z",PI)+P("M88 30H112L110 74H90Z",AI)+L("M100 30V74",HU,1.5)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+E(29,46,13,13,LI)+E(29,37,6,3,OR)+L("M26 60L8 84",HU,4)+E(38,88,16,14,GR)+R(50,101,17,8,HU,-14,4)+P("M10 112L54 112 60 126 40 124Z",HU)+L("M12 117H30",LI,3.5)+E(37,118,4,3.4,LI)+E(50,121,5,3,AI)+E(26,146,24,22,GR)+"</g>").join("")+R(100,88,12,7,OR,0,3)+E(100,118,12,10,HU)+E(100,132,5,4,AI),
-cueSag:()=>P("M34 0C34 14 26 18 30 24L36 34 34 44C36 54 56 58 74 62 76 90 74 120 62 150L40 176V200H176C172 160 160 130 156 90L168 40 170 0Z",PI)+P("M84 0H166C164 24 150 34 134 38L118 34Z",GR)+E(142,22,16,12,OR)+P("M42 6H80L78 18H40Z",AI)+E(62,32,20,10,OR)+P("M80 18Q92 20 92 40L92 96 88 104 92 200H80L78 104Q86 80 82 44Z",AI)+vert(VC,15,11.5)+R(114,51,13,17,HU,-8)+L("M124 30L128 60 124 94 124 120 128 140 139 176 146 200",LI,11)+L("M124 30L128 60 124 94 124 120 128 140 139 176 146 200",GR,5)+VC.map(([x,y,a])=>R(x+36,y+5,18,5,HU,a+18)).join(""),
-cueCor:()=>P("M44 0C42 30 58 56 72 66L72 100C66 116 20 118 4 136V200H196V136C180 118 134 116 128 100V66C142 56 158 30 156 0Z",PI)+P("M60 0H140C140 26 126 48 100 52 74 48 60 26 60 0Z",OR)+L("M58 6Q62 44 100 56 138 44 142 6",HU,5)+[...Array(9)].map((_,i)=>R(100,64+i*14.5,18,11,HU)).join("")+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+L("M19 58V104Q22 118 60 122L92 132",GR,4)+P("M20 200Q24 150 44 148 66 152 74 200Z",AI)+L("M8 140L70 128",HU,5)+E(13,122,6,12,OR)+"</g>").join("")+P("M95 86H105V168L112 184H88L95 168Z",AI),
-cueAx:()=>E(100,104,72,62,PI)+E(100,104,64,54,MU)+R(100,72,17,20,AI,0,8)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+E(20,76,9,14,OR)+E(35,86,6,6,LI)+E(45,94,7,5,GR)+E(24,140,16,10,OR,-20)+P("M8 120L26 126 22 134 8 130Z",HU)+"</g>").join("")+E(100,106,17,12,HU)+E(100,124,11,7,LI)+E(100,124,6.5,4,GR)+P("M96 132H104L102 152H98Z",HU),
-dorSag:()=>P("M10 0H142Q184 60 180 110 176 160 150 200H10Z",PI)+P("M16 8H96Q116 70 106 150L20 172Z",AI)+E(52,112,34,30,OR)+vert(VD,18,11.5)+canal(VD,15,9,LI)+canal(VD,15,4.5,GR)+VD.map(([x,y,a])=>R(x+30,y+9,18,5,HU,a+42)).join(""),
-dorCor:()=>P("M20 0H180L188 200H12Z",PI)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+P("M14 14Q56 6 70 90L74 176Q40 156 14 168Z",AI)+[...Array(7)].map((_,i)=>L(`M12 ${16+i*24}Q50 ${8+i*24} 74 ${44+i*24}`,PI,3)).join("")+"</g>").join("")+P("M100 82Q140 92 144 150L100 156Z",OR)+[...Array(13)].map((_,i)=>R(100,12+i*14.6,17,11.5,HU)).join(""),
-lumSag:()=>P("M20 0H164Q150 60 154 110 172 150 160 200H26Q8 100 20 0Z",PI)+P("M30 0H92L80 100 84 200H36Q20 100 30 0Z",MU)+L("M92 0L80 96",OR,9)+vert(VL,27,18.5)+[[117,155,32],[128,169,42],[140,181,50]].map(([x,y,a])=>R(x,y,20,12,HU,a)).join("")+L("M136 0L128 40 121 86 121 112 128 136 142 156 154 172",LI,11)+L("M136 0L130 32",GR,5)+L("M130 32L124 80 124 112 132 140",GR,1.5)+VL.map(([x,y,a])=>R(x+40,y+7,20,10,HU,a+8)).join(""),
-lumCor:()=>P("M34 0H166Q152 60 160 110 176 150 176 200H24Q24 150 40 110 48 60 34 0Z",PI)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+E(38,34,14,26,OR,-10)+P("M14 30L22 30 46 150 30 158Z",GR)+P("M22 146Q60 108 72 122 76 156 40 184L20 176Z",HU)+"</g>").join("")+VL.map(([,y])=>R(100,y,29,18.5,HU)).join("")+P("M80 150H120L112 192H88Z",HU)+[162,174].map(y=>L(`M90 ${y}H110`,MU,2)).join(""),
-verAx:()=>E(100,106,92,74,PI)+E(100,98,82,62,MU)+E(100,62,60,24,OR)+E(100,96,28,20,HU)+E(100,96,20,13,OR)+P("M88 116H112L106 132H94Z",LI)+[0,1,2,3].map(i=>E(95+i*3.4,122+(i%2)*4,1.4,1.4,MU)).join("")+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+E(42,100,13,16,GR)+E(26,150,18,13,GR)+P("M13 114L24 118 20 132 7 136Z",HU)+"</g>").join("")+P("M94 134H106L102 166H98Z",HU)+E(90,72,6,5,LI)+E(110,72,7,5,HU),
-toxCor:()=>P("M62 0H138L140 16 192 30 186 200H14L8 30 60 16Z",PI)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+P("M12 28Q40 14 58 60L70 148Q42 128 12 142Z",AI)+[...Array(6)].map((_,i)=>L(`M12 ${30+i*20}Q44 ${22+i*20} 66 ${54+i*18}`,PI,2.5)).join("")+"</g>").join("")+P("M100 66Q112 66 116 84 146 104 146 138L92 142Q84 110 90 80Z",GR)+L("M100 74Q100 54 114 58 120 62 118 74",HU,8)+P("M95 0H105V52L116 62 112 66 100 58 88 66 84 62 95 52Z",AI)+P("M22 150Q58 122 96 144L104 188H22Z",OR)+E(158,166,18,20,GR)+[...Array(5)].map((_,i)=>R(100,150+i*13,16,10,HU)).join(""),
-toxSag:()=>P("M66 0H128L170 40Q184 120 164 200H34Q18 130 40 40Z",PI)+P("M66 24Q120 10 150 56 160 110 146 154 90 122 42 146 34 90 66 24Z",AI)+P("M46 78Q84 78 90 112L78 134 44 138Q38 104 46 78Z",GR)+L("M84 82Q86 48 106 54 122 66 122 180",HU,8)+P("M44 148Q92 126 140 158L136 200H38Z",OR)+L("M50 40L34 124",HU,5)+[...Array(12)].map((_,i)=>R(144+12*Math.sin(i/11*Math.PI),20+i*15,15,11,HU,14-i*2.6)).join(""),
-toxAx:()=>E(100,100,92,68,PI)+P("M92 52C40 36 18 74 20 108 22 146 56 156 86 138L88 96Z",AI)+P("M108 52C160 36 182 74 180 108 178 146 144 156 114 138L122 112Z",AI)+P("M82 64Q104 44 134 62 152 74 146 90 124 112 92 108 78 90 82 64Z",GR)+E(126,78,16,11,OR,-35)+E(94,80,9,11,OR)+E(114,124,9,9,HU)+E(100,132,15,11,HU)+E(100,147,6,4,LI)+P("M96 152H104L102 164H98Z",HU)+R(100,40,24,6,HU),
-mamAx:()=>P("M8 128Q10 84 34 76 26 28 56 22 88 28 88 74H112Q112 28 144 22 174 28 166 76 190 84 192 128 186 184 100 186 14 184 8 128Z",PI)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+E(44,56,22,26,HU)+E(44,56,14,18,OR)+E(44,24,4,3,LI)+P("M16 94Q74 84 76 128 70 160 18 158Z",AI)+L("M10 86Q50 76 80 96",MU,6)+"</g>").join("")+E(108,118,24,20,GR)+E(100,158,13,9,HU),
-mamSag:()=>P("M100 0H200V200H96L92 150Q34 146 24 100 38 74 92 46Z",PI)+P("M88 60Q46 78 38 100 48 130 88 138Z",HU)+P("M84 78Q58 86 52 100 60 118 84 122Z",OR)+E(24,100,4,5,LI)+L("M98 20L98 170",MU,9)+P("M116 10H200V190H116Z",AI)+[...Array(6)].map((_,i)=>E(108,24+i*30,5,8,HU)).join(""),
-abdCor:()=>P("M20 0H180Q168 70 176 120L182 200H18L24 120Q32 70 20 0Z",PI)+P("M28 16Q60 4 104 30L98 54 62 84 34 86Q24 50 28 16Z",OR)+E(162,44,12,24,GR,8)+E(128,42,20,14,MU,30)+[...Array(7)].map((_,i)=>R(100,56+i*19,20,14,HU)).join("")+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+E(40,s>0?86:94,13,24,GR,-12)+E(35,s>0?86:94,5,12,LI,-12)+P(s>0?"M24 58L36 60 30 66Z":"M24 66L36 68 30 74Z",HU)+P("M12 100L22 100 42 190 26 194Z",OR)+L(`M32 ${s>0?98:106}Q26 140 30 196`,LI,2)+P("M32 170Q66 146 76 156V200H34Z",HU)+"</g>").join("")+E(66,76,7,10,LI,30)+L("M84 52Q92 62 88 82",LI,4)+P("M88 84Q110 66 146 62 148 72 116 82 98 92 88 84Z",HU),
-abdSag:()=>P("M36 0H164Q152 90 164 200H30Q10 100 36 0Z",PI)+P("M44 12Q84 0 110 22L100 58 44 84Q34 50 44 12Z",OR)+E(62,130,24,48,MU)+E(70,122,12,20,GR)+E(82,72,8,14,HU)+L("M112 8L106 90 100 160",LI,9)+[...Array(9)].map((_,i)=>R(128-6*Math.sin(i/8*Math.PI),12+i*21,21,15,HU,-8+i*2.4)).join("")+[...Array(9)].map((_,i)=>R(154-6*Math.sin(i/8*Math.PI),18+i*21,14,8,HU,10)).join(""),
-abdAx:()=>E(100,102,92,72,PI)+E(100,100,83,62,MU)+P("M26 92Q28 46 84 42 122 42 124 58 96 70 84 92 70 124 34 128 24 112 26 92Z",OR)+E(158,104,17,24,GR,-20)+E(138,66,24,16,AI,10)+P("M72 92Q84 80 100 84 124 78 146 90 144 98 118 94 96 98 80 102 70 100 72 92Z",HU)+L("M80 91Q104 87 140 92",LI,1.6)+E(76,94,3,3,LI)+E(58,74,9,6,LI,-30)+E(108,106,7,7,LI)+E(90,108,8,6,GR)+E(100,128,19,14,HU)+E(100,147,7,5,LI)+P("M96 152H104L102 166H98Z",HU)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+E(42,130,15,13,GR)+E(38,128,5,5,LI)+E(24,154,16,9,OR)+"</g>").join(""),
-pelCor:()=>P("M34 0H166Q184 50 188 90L186 200H14L12 90Q16 50 34 0Z",PI)+E(100,104,24,16,LI)+P("M80 24H120L108 76H92Z",HU)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+P("M18 30Q48 0 72 16 78 48 60 76L50 88 38 84 26 62Z",HU)+L("M46 88Q28 100 26 122L10 128M26 122Q34 146 44 136",HU,9)+E(48,100,14,14,LI)+P("M52 92L82 114 78 132 66 200H50L58 128 46 112Z",HU)+"</g>").join(""),
-pelAx:()=>E(100,100,94,66,PI)+E(100,96,32,22,MU)+E(100,84,22,15,LI)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+P("M30 70L42 78 42 98 34 122 26 118 32 96Z",HU)+E(56,92,13,13,LI)+P("M62 86L84 102 82 116 72 116 58 102Z",HU)+E(46,142,30,16,OR,12)+E(48,58,16,9,OR)+E(32,56,4,4,LI)+E(24,58,4,4,GR)+"</g>").join("")+E(100,114,11,8,GR)+R(100,142,18,7,HU,0,3),
-pelProAx:()=>E(100,100,94,66,PI)+E(100,108,36,30,MU)+E(100,92,23,17,OR)+E(100,97,20,10,HU)+E(100,88,8,6,GR)+E(100,122,12,9,GR)+E(100,122,5,4,AI)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+P("M3 58L38 64 34 72 4 72Z",HU)+P("M36 104L48 100 48 128 38 132Z",HU)+R(74,102,22,24,HU,0,9)+E(42,146,30,14,OR,12)+"</g>").join("")+R(100,150,12,5,HU,0,2),
-pelSagF:()=>P("M40 0H150Q186 60 184 120L170 200H44Q16 110 40 0Z",PI)+P("M54 0H116L126 60 150 110 120 176H64L44 110Z",MU)+P("M112 0L136 0 158 60 168 104 162 116 150 90 132 44Z",HU)+R(56,138,15,30,HU,32,6)+E(80,124,21,16,LI)+P("M66 96Q56 74 80 68 108 72 120 112L118 134 108 134Q100 110 66 96Z",OR)+L("M76 82Q98 86 112 118",LI,5)+L("M113 136L98 170",GR,6)+L("M88 140L82 172",HU,4)+L("M140 66Q152 104 134 130 124 144 130 174",GR,12)+L("M140 66Q152 104 134 130 124 144 130 174",AI,4),
-pelSagM:()=>P("M40 0H150Q186 60 184 120L170 200H44Q16 110 40 0Z",PI)+P("M54 0H116L126 60 150 110 124 180H60L44 110Z",MU)+P("M112 0L136 0 158 60 168 104 162 116 150 90 132 44Z",HU)+R(56,134,15,30,HU,32,6)+E(84,98,26,20,LI)+E(96,136,17,18,OR,-14)+E(102,140,10,14,HU,-14)+E(114,112,12,5,LI,28)+L("M94 118L90 154 72 172",LI,2.5)+L("M144 62Q158 100 134 126 122 142 134 180",GR,13)+L("M144 62Q158 100 134 126 122 142 134 180",AI,4),
-cadSag:()=>P("M20 0H184Q196 70 180 110L160 200H40L22 110Z",PI)+E(146,80,34,50,OR)+P("M62 0Q110-10 134 10L118 60 100 76 76 74Z",HU)+L("M76 82Q78 66 98 66 122 70 122 96",HU,8)+E(99,96,18,18,LI)+P("M90 110H112L108 200H88Z",HU)+E(66,140,20,56,OR),
-homAx:()=>P("M8 90Q16 34 86 38 150 36 200 60V200H120Q30 180 8 90Z",PI)+P("M14 92Q20 46 76 48 110 48 118 66L96 74Q60 58 42 96 50 126 88 134L80 146Q26 136 14 92Z",OR)+E(74,94,28,27,LI)+E(56,72,4,4,MU)+P("M104 84L112 82 118 104 172 134 170 142 112 118 104 112Z",HU)+L("M116 92L176 122",OR,11)+L("M108 128L166 154",OR,12)+L("M103 82V114",MU,2.5)+P("M200 90Q160 120 176 200H200Z",AI)+L("M122 62L190 52",HU,7),
-homCor:()=>P("M200 20Q90 14 40 50 14 80 16 200H96Q104 150 128 140L200 200Z",PI)+L("M36 66Q20 120 40 160",OR,13)+E(76,92,28,27,LI)+P("M52 104H92L82 200H56Z",HU)+P("M110 76L120 74 146 92 172 180 158 180 124 118 110 114Z",HU)+L("M54 72Q78 56 112 58L184 54",OR,11)+L("M50 80Q64 60 86 60",HU,3)+L("M58 44L104 38",HU,10)+L("M112 38L190 26",HU,8)+P("M200 80Q168 120 184 200H200Z",AI),
-homSag:()=>P("M30 40Q100-6 168 40 190 110 160 200H44Q14 110 30 40Z",PI)+L("M44 58Q100 14 158 62",OR,14)+L("M96 48L152 60",HU,10)+E(96,104,30,30,LI)+P("M80 126H112V200H80Z",HU)+L("M76 72Q96 62 122 74",OR,8)+E(136,108,10,18,OR)+E(56,112,9,18,OR),
-codCor:()=>P("M58 0H142L156 90 146 200H54L44 90Z",PI)+P("M86 0H114L122 60 144 84 134 104 100 100 64 104 56 84 78 60Z",HU)+E(100,76,13,9,MU)+L("M66 107Q82 114 94 106L104 112 132 108",LI,3)+P("M62 112H90L86 132 88 200H70L72 132Z",HU)+P("M96 114L136 110 126 136 118 200H100Z",HU),
-codSag:()=>P("M52 0H142L160 90 146 200H48L44 100Z",PI)+L("M66 0L60 96",OR,20)+L("M132 0L136 66",OR,16)+P("M90 0H112L114 70 92 70Z",HU)+E(100,88,20,19,HU)+L("M82 92A20 20 0 0 0 112 104",LI,3)+P("M126 68Q146 70 142 96L130 122 122 200H100L96 118 84 112 88 106Q112 118 122 94Z",HU),
-codAx:()=>E(100,98,70,60,PI)+E(82,66,34,20,OR,-8)+E(134,72,18,14,OR)+P("M38 104Q46 88 66 92L84 88 100 94 122 86 146 92 162 104 150 116 124 110 104 114 82 116 54 118Z",HU)+P("M88 122Q112 114 122 124L116 142H94Z",HU)+E(70,130,16,8,OR)+E(108,72,4,4,LI),
-munCor:()=>P("M44 0H156L150 90 176 120 172 200H28L30 110 50 80Z",PI)+P("M58 0H98L104 66 88 70 54 62 50 50Z",HU)+P("M118 0H140L142 58 130 66 116 60Z",HU)+L("M108 70L134 74",LI,4)+E(68,82,14,10,HU,38)+E(96,82,12,10,HU)+E(121,86,11,9,HU,-15)+E(125,83,5,5,CO)+E(56,102,9,9,HU)+E(73,106,9,8,HU)+E(96,104,11,15,HU)+E(121,106,12,11,HU)+[[40,118,20,190],[72,122,64,200],[94,126,92,200],[112,124,120,200],[128,122,146,196]].map(a=>L(`M${a[0]} ${a[1]}L${a[2]} ${a[3]}`,HU,13)).join(""),
-munSag:()=>P("M70 0H134L138 80 150 200H62L60 90Z",PI)+L("M74 0L72 100 80 200",OR,8)+P("M88 0H112L118 66 86 62Z",HU)+P("M86 70Q104 62 118 74L112 92Q100 84 90 92Z",HU)+E(102,108,13,17,HU)+L("M106 130L118 200",HU,16),
-munAx:()=>P("M20 100Q30 56 100 54 170 56 180 100 172 142 100 146 28 142 20 100Z",PI)+E(100,80,32,14,OR)+[86,96,106,116].map(x=>E(x,82,3.5,3.5,MU)).join("")+E(98,72,9,4,LI)+L("M58 72Q100 58 146 74",MU,3)+E(48,92,14,12,HU)+E(74,106,13,11,HU)+E(102,110,15,13,HU)+E(134,104,17,13,HU)+E(150,82,7,7,HU),
-rodCor:()=>P("M44 0H156L168 100 150 200H50L32 100Z",PI)+P("M76 0H124L132 50 156 74V94Q128 108 108 92L100 80 92 92Q72 108 46 94V74L68 50Z",HU)+L("M46 98Q70 110 92 96L100 86 108 96Q132 110 156 98",LI,3)+P("M42 100L64 106 42 110ZM158 100L136 106 158 110Z",MU)+L("M108 88L94 108",MU,5)+P("M44 112L96 110 100 104 104 110 156 112 150 134 124 160 122 200H78L76 160 50 134Z",HU)+L("M38 134L48 200",HU,12)+L("M36 78L34 128M164 76L156 140",MU,3),
-rodSag:()=>P("M52 0H158L162 90 172 200H56L30 100Z",PI)+L("M62 0L54 44M46 84L70 136",MU,5)+R(46,64,14,34,HU,8,6)+P("M80 0H118L122 46Q152 62 142 92 124 112 92 100 70 84 78 48Z",HU)+L("M76 60Q74 90 98 104 128 110 144 86",LI,3)+L("M118 66L86 110",MU,6)+L("M98 74L138 116",MU,6)+P("M70 112L142 110 138 134 122 160 118 200H84L80 156 66 138Z",HU)+P("M56 88L76 96 64 122Z",HU)+L("M148 0L154 90 160 200",LI,5),
-rodAx:()=>E(100,104,78,76,PI)+P("M62 50Q100 30 138 50 122 70 100 72 78 70 62 50Z",HU)+L("M64 58Q82 78 100 78 118 78 136 58",LI,3)+P("M46 86Q70 70 100 88 130 70 154 86 164 118 146 142 122 152 114 122H86Q78 152 54 142 36 118 46 86Z",HU)+L("M90 128L94 108M110 124L106 110",MU,5)+E(100,156,6,5,LI)+E(62,160,14,8,OR)+E(138,160,16,8,OR),
-tobSag:()=>P("M96 0H166L168 100 186 130 182 168H20L8 150 40 130 92 96Z",PI)+L("M158 0L160 100 166 128",MU,7)+P("M108 0H140L146 74 104 78Z",HU)+P("M96 98Q98 82 124 80 150 82 152 98L140 112 100 114 84 108Z",HU)+P("M92 118L136 116 174 122 178 150 156 160 100 140Z",HU)+P("M66 104L84 108 92 134 72 138Z",HU)+E(58,128,9,15,HU)+L("M46 136L18 152",HU,11)+L("M160 164Q90 146 16 160",MU,4),
-tobCor:()=>P("M58 0H142L152 80 142 120 146 170H56L58 120 48 80Z",PI)+P("M84 0H122L132 66 134 90 122 86 120 70H80L78 60Z",HU)+P("M62 0H74L76 60 72 104 60 104 58 70Z",HU)+P("M80 76H116L120 100 110 114 84 112Z",HU)+L("M80 73H118",LI,2.5)+P("M78 118L108 120 112 156 82 158Z",HU),
-tobAx:()=>P("M100 14Q150 30 156 90 154 150 118 184 100 190 82 184 46 150 44 90 50 30 100 14Z",PI)+P("M76 54Q100 40 124 54L126 108Q100 118 76 108Z",HU)+P("M128 66L146 74 142 100 130 98Z",HU)+P("M52 88L70 80 72 112 56 118Z",HU)+R(100,172,26,8,MU,0,4)+E(64,128,7,5,MU)+E(136,118,6,5,MU)+E(100,32,20,8,OR),
-pieSag:()=>P("M126 0H176L190 110 184 142H8Q4 124 24 116L90 78 122 52Z",PI)+P("M134 0H160L164 42 130 46Z",HU)+P("M122 60Q126 48 148 48 168 50 168 62L156 76 120 80 106 72Z",HU)+P("M114 84L152 80 184 90 182 122 166 126 120 104Z",HU)+P("M90 74L106 74 112 98 96 102Z",HU)+R(84,92,16,22,HU,14)+L("M74 96L38 122",HU,12)+L("M30 126L16 130",HU,9)+L("M168 132Q90 112 30 136",MU,4),
-pieAx:()=>P("M52 20Q58 4 74 14 118 12 142 46L148 100 136 170Q124 196 98 190 72 184 74 150L56 90Z",PI)+[[88,92,66,48],[100,90,86,40],[112,92,106,44],[122,96,124,52],[132,102,138,64]].map((a,i)=>L(`M${a[0]} ${a[1]}L${a[2]} ${a[3]}`,HU,i?8:13)).join("")+[[62,36,58,22],[84,30,82,18],[105,34,103,24],[125,42,126,34],[140,54,142,46]].map((a,i)=>L(`M${a[0]} ${a[1]}L${a[2]} ${a[3]}`,HU,i?6:10)).join("")+E(88,106,8,8,HU)+E(102,104,6,7,HU)+R(126,116,18,16,HU,-10,4)+E(98,122,14,8,HU)+E(98,140,14,12,HU)+E(114,162,14,22,HU,-8),
-pieCor:()=>P("M20 90Q40 56 96 64 160 72 182 112 176 140 100 146 24 146 20 90Z",PI)+[[50,98,15],[80,92,8.5],[104,95,8.5],[128,101,8.5],[152,109,9]].map(a=>E(a[0],a[1],a[2],a[2],HU)).join("")+E(42,122,5,4,HU)+E(58,122,5,4,HU)+E(98,124,40,9,OR),
-pieLCor:()=>P("M40 0H92L88 100 84 200H50L44 100Z",PI)+P("M160 0H108L112 100 116 200H150L156 100Z",PI)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+L("M36 0L30 84",HU,9)+E(30,92,11,8,HU)+L("M30 104L28 190",HU,8)+L("M39 106L36 190",HU,3.5)+L("M26 0L20 90 24 194",LI,2)+"</g>").join("")+E(148,46,8,15,LI),
-pieLSag:()=>P("M64 0H140L132 100 124 190 66 198 86 180 78 100Z",PI)+L("M98 0L106 84",HU,10)+E(108,92,11,9,HU)+R(90,90,7,14,HU,0,3)+L("M106 104L100 186",HU,9)+E(76,46,8,15,LI),
-pieLAx:()=>[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+E(48,100,44,48,PI)+E(48,100,37,41,OR)+E(48,96,11,11,HU)+E(48,96,5,5,OR)+E(28,106,4,4,LI)+L("M48 60V80M20 118L38 106M76 118L58 106",PI,2)+"</g>").join("")+E(160,78,13,11,LI),
-colSag:()=>P("M60 0H130Q160 40 150 90 168 140 150 200H40V60Z",PI)+[...Array(24)].map((_,i)=>{const t=i/23,x=104+(i<7?-6*Math.sin(i/6*Math.PI):i<19?16*Math.sin((i-6)/12*Math.PI):-10*Math.sin((i-18)/6*Math.PI));return R(x,8+i*7,6+t*7,4+t*1.6,HU)+R(x+15+t*4,10+i*7,8,2.5,HU,20)}).join("")+L("M112 0Q104 26 114 50 134 90 118 134 104 156 126 180",LI,5)+L("M112 0Q104 26 114 50 134 90 121 126",GR,2.5)+P("M104 174L120 176 142 198 130 200Z",HU),
-colCor:()=>P("M70 0H130L134 26 184 44 170 130 180 200H20L30 130 16 44 66 26Z",PI)+[1,-1].map(s=>`<g transform="translate(100 0) scale(${s} 1)">`+P("M8 50Q46 44 58 116L8 120Z",AI)+P("M12 168Q50 146 62 164L56 200H20Z",HU)+"</g>").join("")+[...Array(24)].map((_,i)=>R(100,8+i*7,8+i*.4,4.8,HU)).join("")+P("M90 174H110L105 198H95Z",HU)
-};
-/* v: localizadores [sagital, coronal, axial]. c: cortes por plano.
-   on: [vista, x, y, ángulo, cantidad, separación, largo]. */
-const cort=(p,on,t,f)=>({p,on,t,f});
+/* Cómo planear cada estudio. PLAN: plantilla -> [plano, cómo se angula, cobertura].
+   Las imágenes y las líneas están en localizadores.js, en el mismo orden de planos. */
 const PLAN={
-cerebro:{v:["cabSag","cabCor","cabAx"],r:[16,136],c:[
- cort("Axial",[[0,112,78,4,13,9.5,150],[1,100,82,0,13,9.5,150]],"En el sagital, paralelo a la línea que une rodilla y rodete del cuerpo calloso (equivale a la línea comisural). En el coronal, perpendicular a la línea media, igualando ambos lóbulos temporales.","Del foramen magno a la convexidad."),
- cort("Coronal",[[0,112,78,94,13,10,140],[2,100,100,0,13,11,150]],"En el sagital, perpendicular a los axiales. En el axial, perpendicular a la cisura interhemisférica.","Del polo frontal al occipital."),
- cort("Sagital",[[2,100,100,90,13,9,170],[1,100,90,90,13,9,160]],"En el axial y el coronal, paralelo a la cisura interhemisférica. El corte central pasa por la línea media y muestra el acueducto y la hipófisis.","De un lóbulo temporal al otro.")]},
-cerebroTC:{v:["cabSag","cabCor","cabAx"],r:[16,136],c:[
- cort("Axial",[[0,104,82,24,13,9.5,140],[1,100,82,0,13,9.5,150]],"En el escanograma lateral, paralelo a la línea que va del reborde supraorbitario al borde posterior del foramen magno. Bajá el mentón o inclin\u00e1 el gantry; si adquirís helicoidal, corregí el plano en la reconstrucción.","De C1 al vértex."),
- cort("Coronal",[[0,112,78,94,13,10,140],[2,100,100,0,13,11,150]],"Perpendicular a los axiales y a la cisura interhemisférica.","Del polo frontal al occipital."),
- cort("Sagital",[[2,100,100,90,13,9,170],[1,100,90,90,13,9,160]],"Paralelo a la cisura interhemisférica.","De un lóbulo temporal al otro.")]},
-hipocampo:{v:["cabSagH","cabCor","cabAx"],c:[
- cort("Coronal",[[0,112,102,62,11,5,90],[2,100,104,0,11,6,130]],"Ubicá un sagital que muestre el hipocampo a lo largo y angulá perpendicular a su eje mayor. En el axial, perpendicular a la línea media.","De la punta temporal al rodete del cuerpo calloso."),
- cort("Axial",[[0,112,102,-28,9,6,110],[1,100,100,0,9,6,140]],"En el sagital, paralelo al eje mayor del hipocampo. En el coronal, simétrico.","Todo el lóbulo temporal, o el encéfalo completo."),
- cort("Sagital",[[2,100,100,90,13,9,170],[1,100,90,90,13,9,160]],"Paralelo a la cisura interhemisférica. El volumen isotrópico se reconstruye en los tres planos.","Encéfalo completo.")]},
-selar:{v:["cabSag","cabCor","cabBase"],r:[92,116],c:[
- cort("Coronal",[[0,98,105,94,9,3,44],[2,100,88,0,9,3,56]],"En el sagital medio, perpendicular al piso de la silla turca o paralelo al tallo hipofisario. En el axial, perpendicular a la línea media.","Del ápex orbitario al dorso selar."),
- cort("Sagital",[[1,100,106,90,9,3,50],[2,100,88,90,9,3,60]],"Paralelo a la línea media, con el corte central por el tallo hipofisario.","De un seno cavernoso al otro."),
- cort("Axial",[[0,98,105,4,7,3,50],[1,100,106,0,7,3,60]],"Paralelo al piso de la silla. Es opcional en la mayoría de los protocolos.","Silla turca completa.")]},
-oido:{v:["cabSag","cabCor","cabBase"],r:[104,136],c:[
- cort("Axial",[[1,100,121,0,9,3.4,130],[0,116,118,6,9,3.4,100]],"En el coronal, paralelo a la línea que une ambos conductos auditivos internos. En el sagital, paralelo al piso de la fosa anterior.","Del borde superior del peñasco a la punta mastoidea."),
- cort("Coronal",[[2,100,118,0,9,3.4,130],[0,118,118,94,9,3.4,70]],"En el axial, paralelo a la línea que une ambos conductos. En el sagital, paralelo al tronco encefálico.","De la cóclea a los canales semicirculares posteriores."),
- cort("Sagital",[[2,122,117,84,7,3.4,44],[1,124,122,90,7,3.4,40]],"Oblicuo, perpendicular al eje del conducto de cada lado: muestra los cuatro nervios en corte.","Un bloque por oído.")]},
-orbita:{v:["cabSag","cabCor","cabBase"],r:[84,114],c:[
- cort("Axial",[[0,76,100,-8,8,3.6,86],[1,100,106,0,8,3.6,110]],"Paralelo al nervio óptico en un sagital que pase por la órbita. En el coronal, a la línea que une ambos globos.","Del techo al piso de la órbita."),
- cort("Coronal",[[2,100,56,0,12,4.6,96],[0,72,100,86,10,4.6,54]],"En el axial, perpendicular a la línea media, con ambos globos simétricos.","De los párpados al dorso selar."),
- cort("Sagital",[[2,80,66,53,7,3.6,66],[1,70,106,90,7,3.6,44]],"Oblicuo, paralelo a cada nervio óptico sobre el axial.","Un bloque por órbita.")]},
-senos:{v:["cabSag","cabCor","cabBase"],r:[78,130],c:[
- cort("Axial",[[0,72,104,0,11,4.6,80],[1,100,118,0,11,4.6,100]],"Paralelo al paladar duro en el sagital. En el coronal, simétrico.","Del seno frontal a los dientes superiores."),
- cort("Coronal",[[0,72,104,90,12,5,60],[2,100,56,0,12,5,96]],"Perpendicular al paladar duro. Muestra el complejo ostiomeatal.","De la pared anterior del seno frontal al seno esfenoidal."),
- cort("Sagital",[[2,100,56,90,11,6,80],[1,100,116,90,11,6,60]],"Paralelo al tabique nasal.","De una pared externa del seno maxilar a la otra.")]},
-atm:{v:["cabSag","cabCor","cabBase"],r:[102,134],c:[
- cort("Sagital",[[2,50,101,104,7,3,34],[2,150,101,76,7,3,34],[1,56,128,90,7,3,34],[1,144,128,90,7,3,34]],"Oblicuo: en el axial, perpendicular al eje mayor de cada cóndilo. Hacé un bloque por lado, con boca cerrada y con boca abierta.","Todo el cóndilo, del borde medial al lateral."),
- cort("Coronal",[[2,50,101,14,7,3,34],[2,150,101,-14,7,3,34]],"Oblicuo: en el axial, paralelo al eje mayor de cada cóndilo.","Del conducto auditivo a la eminencia articular."),
- cort("Axial",[[1,100,126,0,7,4,130],[0,108,118,4,7,4,60]],"Se usa como localizador para angular los otros dos.","Ambos cóndilos.")]},
-cuello:{v:["cueSag","cueCor","cueAx"],r:[30,190],c:[
- cort("Axial",[[0,92,100,0,14,12,120],[1,100,100,0,14,12,120]],"En el sagital, paralelo al cuerpo de la mandíbula; para laringe, paralelo a las cuerdas vocales.","De la base del cráneo a la horquilla esternal."),
- cort("Coronal",[[0,92,100,90,11,8,180],[2,100,100,0,11,9,130]],"En el sagital, paralelo a la vía aérea. En el axial, perpendicular a la línea media.","De la mandíbula a las apófisis espinosas."),
- cort("Sagital",[[1,100,100,90,11,8,180],[2,100,100,90,11,9,110]],"Paralelo a la línea media, con el corte central en la tráquea.","Ambas cadenas yugulares.")]},
-plexo:{v:["cueSag","cueCor","cueAx"],c:[
- cort("Coronal",[[0,122,134,100,11,4.4,120],[2,100,108,0,11,4.4,150]],"En el sagital, paralelo a los cuerpos de C5 a T1. Incluí ambas axilas para comparar.","De los cuerpos vertebrales al canal posterior."),
- cort("Sagital",[[1,64,138,90,13,5,100],[2,64,104,90,13,5,90]],"Paralelo a la médula, sobre el lado afectado.","Del canal medular a la axila."),
- cort("Axial",[[0,114,136,8,9,10,90],[1,100,136,0,9,10,170]],"Paralelo a los discos.","De C4 a T2.")]},
-cervical:{v:["cueSag","cueCor","cueAx"],r:[42,178],c:[
- cort("Sagital",[[1,100,116,90,11,3.8,140],[2,100,112,90,11,3.8,90]],"En el coronal, paralelo a la columna. En el axial, paralelo a la línea que une cuerpo y apófisis espinosa.","De un agujero de conjunción al otro; del foramen magno a T1."),
- cort("Axial",[[0,114,87,-4,3,4,60],[0,114,101,0,3,4,60],[0,114,115,4,3,4,60],[0,116,129,8,3,4,60],[0,120,143,12,3,4,60],[1,100,115,0,9,8,70]],"En el sagital, paralelo a cada disco. En bloque continuo, usá la angulación media.","De C3 a T1."),
- cort("Coronal",[[0,110,112,92,9,4,140],[2,100,106,0,9,4,80]],"Paralelo a los cuerpos vertebrales. Opcional en resonancia, habitual como reconstrucción en tomografía.","De los cuerpos a las láminas.")]},
-dorsal:{v:["dorSag","dorCor","verAx"],r:[6,194],c:[
- cort("Sagital",[[1,100,100,90,11,4.4,188],[2,100,112,90,11,4.4,90]],"En el coronal, paralelo a la columna; si hay escoliosis, seguí el segmento más afectado.","De C7 a L1, con ambos agujeros de conjunción."),
- cort("Axial",[[0,124,85,2,3,5,64],[0,126,100,0,3,5,64],[0,126,115,-3,3,5,64],[1,100,100,0,7,8,70]],"En el sagital, paralelo a cada disco o al nivel de la lesión.","Los niveles patológicos o un bloque continuo."),
- cort("Coronal",[[0,120,100,90,9,5,188],[2,100,104,0,9,5,80]],"Paralelo al eje de los cuerpos. Útil en escoliosis y trauma.","De los cuerpos a las láminas.")]},
-lumbar:{v:["lumSag","lumCor","verAx"],r:[4,192],c:[
- cort("Sagital",[[1,100,96,90,11,4.6,190],[2,100,112,90,11,4.6,100]],"En el coronal, paralelo a la columna. En el axial, paralelo a la línea entre cuerpo y apófisis espinosa.","De T12 a S2, de pedículo a pedículo o más."),
- cort("Axial",[[0,110,74,-2,3,5,74],[0,110,98.5,3,3,5,74],[0,111,124,10,3,5,74],[0,118,146,24,3,4.4,70],[1,100,98,0,11,8,80]],"En el sagital, un bloque por disco, paralelo a sus platillos. L5-S1 es el más angulado.","De L3 a S1 como mínimo; tres cortes o más por disco."),
- cort("Coronal",[[0,106,88,94,9,5,180],[2,100,104,0,9,5,100]],"Paralelo a los cuerpos de L2 a L4. Opcional: escoliosis, raíces o reconstrucción en tomografía.","De los cuerpos a las láminas.")]},
-columna:{v:["colSag","colCor","verAx"],c:[
- cort("Sagital",[[1,100,44,90,9,3.6,86],[1,100,96,90,9,3.6,86],[1,100,150,90,9,3.6,86]],"En el coronal, paralelo a cada segmento. Superponé las estaciones al menos una vértebra.","Del foramen magno al sacro en 2 o 3 estaciones."),
- cort("Axial",[[0,120,92,0,5,4,46],[1,100,92,0,5,4,46]],"Paralelo a los platillos, solo en los niveles con lesión o compresión.","Desde un nivel sano por encima hasta uno por debajo."),
- cort("Coronal",[[0,116,96,90,7,4,190],[2,100,104,0,7,5,90]],"Paralelo al eje mayor de la columna. Opcional.","Cuerpos y arcos posteriores.")]},
-sacro:{v:["lumSag","pelCor","verAx"],c:[
- cort("Coronal",[[0,130,170,46,11,3.6,64]],"Oblicuo: en el sagital, paralelo al eje mayor de S1 a S3.","De la cara anterior a la posterior del sacro."),
- cort("Axial",[[0,130,170,136,11,3.6,56],[1,100,50,0,9,5,110]],"Oblicuo: en el sagital, perpendicular al coronal oblicuo.","Ambas articulaciones, de arriba abajo."),
- cort("Sagital",[[1,100,48,90,11,7,80]],"Paralelo a la línea media. Se usa como localizador para angular los otros planos.","Sacro completo.")]},
-torax:{v:["toxSag","toxCor","toxAx"],r:[8,160],c:[
- cort("Axial",[[0,96,86,0,15,10,140],[1,100,86,0,15,10,176]],"Perpendicular al eje del cuerpo.","De los vértices a los ángulos costofrénicos."),
- cort("Coronal",[[0,96,86,90,13,9,160],[2,100,100,0,13,9,180]],"Paralelo al plano de la mesa. Para la vía aérea, seguí la inclinación de la tráquea en el sagital.","Del esternón a la pared posterior."),
- cort("Sagital",[[1,100,86,90,15,11,160],[2,100,100,90,15,11,130]],"Paralelo a la columna y a la línea media.","De una pared lateral a la otra.")]},
-corazon:{v:["toxSag","toxCor","toxAx"],c:[
- cort("Eje largo",[[2,118,82,-36,3,6,84]],"Primer paso: en el axial, una línea del centro de la válvula mitral al ápex. Da el localizador de dos cámaras.","Ventrículo izquierdo."),
- cort("Eje corto",[[2,118,82,54,11,6,54]],"Perpendicular al eje largo del ventrículo izquierdo, verificado en dos y cuatro cámaras.","De la base al ápex, con todo el ventrículo."),
- cort("Coronal",[[2,100,90,0,9,8,120],[0,68,106,90,7,8,80]],"Vista general de grandes vasos. El planeo final se hace sobre los ejes propios del corazón, no sobre los planos del cuerpo.","Corazón y raíz aórtica.")]},
-mama:{v:["mamSag","toxCor","mamAx"],c:[
- cort("Axial",[[0,84,98,0,15,8,150]],"Un solo bloque para ambas mamas. En el sagital, perpendicular a la pared torácica.","De la axila al surco submamario."),
- cort("Sagital",[[2,56,62,90,9,6,90],[2,144,62,90,9,6,90]],"Un bloque por mama, perpendicular al músculo pectoral.","De la cara interna a la externa, con la cola axilar."),
- cort("Coronal",[[2,100,60,0,11,7,170],[0,70,98,90,11,6,130]],"Paralelo a la pared torácica.","Del pezón al pectoral.")]},
-abdomen:{v:["abdSag","abdCor","abdAx"],r:[6,196],c:[
- cort("Axial",[[0,96,58,0,13,9,130],[1,100,58,0,13,9,160]],"Perpendicular al eje del cuerpo, con la mesa como referencia.","Todo el órgano pedido, con margen por la apnea."),
- cort("Coronal",[[0,92,90,90,13,8,180],[2,100,100,0,13,9,180]],"Paralelo a la mesa. Para riñones, paralelo a su eje mayor en el sagital.","De la pared anterior a la columna."),
- cort("Sagital",[[1,100,90,90,13,11,180],[2,100,100,90,13,11,140]],"Paralelo a la línea media.","De un flanco al otro.")]},
-colangio:{v:["abdSag","abdCor","abdAx"],c:[
- cort("Coronal",[[2,92,93,8,11,4,130],[0,84,68,94,9,4,110]],"Oblicuo: en el axial, paralelo a la cabeza del páncreas y al colédoco. Los bloques gruesos giran en abanico, unos 15° cada uno, con centro en el colédoco.","Vía biliar, vesícula y conducto pancreático."),
- cort("Axial",[[0,92,66,0,13,6,130],[1,100,66,0,13,6,160]],"Perpendicular al eje del cuerpo.","De la cúpula hepática a la papila."),
- cort("Sagital",[[2,80,94,90,7,5,120],[1,84,68,90,7,5,110]],"Paralelo a la línea media. Opcional, para el colédoco distal.","Cabeza del páncreas y colédoco.")]},
-pelvisF:{v:["pelSagF","pelCor","pelAx"],c:[
- cort("Sagital",[[1,100,92,90,13,7,150],[2,100,100,90,13,7,120]],"Paralelo a la línea media. Es la primera serie: con ella se angulan las demás.","De una pared pélvica a la otra."),
- cort("Axial",[[0,92,92,44,11,6,74],[1,100,92,0,11,8,130]],"El general va perpendicular al cuerpo. El oblicuo va perpendicular al eje del útero o del cuello uterino, según la lesión.","Del fondo uterino al introito."),
- cort("Coronal",[[0,92,92,134,11,6,90],[2,100,98,0,11,7,140]],"Oblicuo: paralelo al eje mayor del útero en el sagital.","Útero y ambos anexos.")]},
-prostata:{v:["pelSagM","pelCor","pelProAx"],c:[
- cort("Axial",[[0,98,130,14,13,4.4,84],[1,100,122,0,13,4.4,90]],"En el sagital, perpendicular a la interfase entre próstata y recto, o axial recto. Usá la misma angulación en T2, difusión y dinámica.","De las vesículas seminales al ápex."),
- cort("Coronal",[[0,100,130,104,11,4.4,80],[2,100,96,0,11,4.4,90]],"Paralelo a la cara posterior de la próstata en el sagital.","De la sínfisis al recto."),
- cort("Sagital",[[2,100,96,90,11,4.4,80],[1,100,122,90,11,4.4,80]],"Paralelo a la línea media.","Próstata y vesículas seminales.")]},
-recto:{v:["pelSagM","pelCor","pelProAx"],c:[
- cort("Sagital",[[1,100,96,90,11,6,150],[2,100,110,90,11,6,110]],"Paralelo a la línea media. Identificá el tumor antes de angular.","De una pared pélvica a la otra."),
- cort("Axial",[[0,146,100,-22,9,4.4,60]],"Oblicuo: en el sagital, perpendicular al segmento de recto que contiene el tumor. Cambia en cada paciente.","Todo el tumor, con 1 cm por encima y por debajo."),
- cort("Coronal",[[0,128,154,74,9,4.4,64],[2,100,120,0,9,4.4,80]],"Oblicuo: paralelo al canal anal. Clave en los tumores bajos.","Canal anal y elevadores.")]},
-fistula:{v:["pelSagM","pelCor","pelProAx"],c:[
- cort("Axial",[[0,130,160,-16,11,4.2,66]],"Oblicuo: en el sagital, perpendicular al canal anal.","De los elevadores a la piel perineal."),
- cort("Coronal",[[0,130,160,74,11,4.2,66],[2,100,122,0,9,4.4,90]],"Oblicuo: en el sagital, paralelo al canal anal.","Del cóccix a la uretra."),
- cort("Sagital",[[2,100,122,90,11,5,90],[1,100,130,90,11,5,90]],"Paralelo a la línea media. Primera serie, para angular.","Ambas fosas isquioanales.")]},
-cadera:{v:["cadSag","pelCor","pelAx"],r:[6,170],c:[
- cort("Coronal",[[2,100,96,0,13,5,176],[0,100,96,90,11,5,150]],"En el axial, paralelo a la línea que une ambas cabezas femorales.","Del pubis a los glúteos."),
- cort("Axial",[[1,38,110,-40,11,4,64],[0,99,96,0,9,5,80]],"Oblicuo: en el coronal, paralelo al eje del cuello femoral del lado afectado. Para ambas caderas, axial recto.","Del techo del acetábulo al trocánter menor."),
- cort("Sagital",[[2,44,94,90,11,4,80],[1,48,106,90,11,4,110]],"Paralelo al eje del cuerpo, sobre la cabeza femoral.","Del acetábulo al trocánter mayor.")]},
-hombro:{v:["homSag","homCor","homAx"],r:[24,184],c:[
- cort("Coronal",[[2,100,104,28,11,5,130],[0,96,104,90,11,5,130]],"Oblicuo: en el axial, paralelo al tendón supraespinoso (o perpendicular a la glena). En el sagital, paralelo a la diáfisis del húmero.","Del subescapular al infraespinoso."),
- cort("Sagital",[[2,86,98,118,13,5,90],[1,92,92,96,13,5,120]],"Oblicuo: perpendicular al supraespinoso, paralelo a la glena.","De la cara externa del húmero a la Y escapular."),
- cort("Axial",[[1,84,92,0,13,6,120],[0,96,98,0,13,6,120]],"Perpendicular al eje del húmero.","De encima del acromion a debajo de la glena.")]},
-codo:{v:["codSag","codCor","codAx"],r:[36,160],c:[
- cort("Coronal",[[2,100,104,0,11,5,140],[0,104,96,90,11,5,140]],"En el axial, paralelo a la línea que une ambos epicóndilos. En el sagital, paralelo al húmero.","De la cara anterior al olécranon."),
- cort("Sagital",[[2,100,102,90,13,7,100],[1,100,98,90,13,7,150]],"En el axial, perpendicular a la línea entre epicóndilos.","De epicóndilo a epicóndilo."),
- cort("Axial",[[1,100,98,0,13,8,110],[0,104,98,0,13,8,110]],"En el coronal, paralelo a la interlínea articular.","De los epicóndilos a la tuberosidad del radio.")]},
-muneca:{v:["munSag","munCor","munAx"],r:[36,190],c:[
- cort("Coronal",[[2,100,100,4,11,5,160],[0,102,96,92,9,5,170]],"En el axial, paralelo a la línea que une el escafoides con el piramidal. En el sagital, paralelo al eje radio, semilunar y tercer metacarpiano.","De los tendones flexores a los extensores."),
- cort("Axial",[[1,96,92,0,13,6,120],[0,102,92,0,13,6,76]],"En el coronal, paralelo a la línea articular del radio.","Del radio distal a la base de los metacarpianos."),
- cort("Sagital",[[1,96,92,88,13,7,150],[2,100,100,94,13,8,90]],"Paralelo al tercer metacarpiano. Para el escafoides, oblicuo a unos 45° siguiendo su eje mayor.","De la estiloides radial a la cubital.")]},
-rodilla:{v:["rodSag","rodCor","rodAx"],r:[24,176],c:[
- cort("Sagital",[[2,100,110,90,15,7,130],[1,100,94,90,15,7,160]],"En el axial, perpendicular a la línea que une los cóndilos posteriores. Para el cruzado anterior, angulá unos 10 a 15° siguiendo el ligamento.","De un ligamento colateral al otro."),
- cort("Coronal",[[2,100,110,0,13,8,150],[0,100,94,90,13,7,160]],"En el axial, paralelo a la línea que une los bordes posteriores de los cóndilos. En el sagital, paralelo al eje de la tibia.","De la rótula al hueco poplíteo."),
- cort("Axial",[[1,100,92,0,13,9,130],[0,100,92,0,13,9,130]],"En el coronal, paralelo a la interlínea articular.","De encima de la rótula a la tuberosidad tibial.")]},
-tobillo:{v:["tobSag","tobCor","tobAx"],r:[30,172],c:[
- cort("Sagital",[[2,100,96,80,13,6,150],[1,98,86,90,13,6,160]],"En el axial, perpendicular a la línea que une ambos maléolos.","De maléolo a maléolo."),
- cort("Coronal",[[2,100,92,-10,13,7,120],[0,124,92,90,13,7,150]],"En el axial, paralelo a la línea que une ambos maléolos.","Del astrágalo anterior al tendón de Aquiles."),
- cort("Axial",[[0,124,92,0,13,8,110],[1,98,92,0,13,8,110]],"Paralelo a la superficie articular de la tibia. Para los peroneos, oblicuo a 45°.","De la sindesmosis a la planta.")]},
-pie:{v:["pieSag","pieCor","pieAx"],r:[36,146],c:[
- cort("Eje corto",[[0,56,108,54,13,6,64],[2,104,66,-10,13,6,110]],"Perpendicular al eje de los metatarsianos, tanto en el sagital como en el eje largo. Es el plano para el neuroma de Morton.","De las falanges a la base de los metatarsianos."),
- cort("Eje largo",[[0,64,106,-32,9,4.4,110],[1,100,104,8,9,4.4,150]],"En el sagital, paralelo a los metatarsianos. En el eje corto, paralelo a la línea entre el primero y el quinto.","De la planta al dorso."),
- cort("Sagital",[[2,100,92,80,13,7,170],[1,100,104,90,13,10,80]],"Paralelo al segundo o tercer metatarsiano, o al dedo afectado.","Del primer al quinto dedo.")]},
-pierna:{v:["pieLSag","pieLCor","pieLAx"],r:[0,200],c:[
- cort("Axial",[[1,100,46,0,11,7,140],[0,102,46,0,11,7,90]],"Perpendicular al eje mayor del hueso.","Toda la lesión, con margen por encima y por debajo."),
- cort("Coronal",[[2,148,100,0,11,7,90],[0,102,70,90,9,6,130]],"Paralelo al hueso. En lesiones anteriores o posteriores conviene más el sagital.","Lesión y la articulación más cercana."),
- cort("Sagital",[[2,148,100,90,11,7,90],[1,136,70,90,9,6,130]],"Paralelo al hueso. En lesiones internas o externas conviene más el coronal.","Lesión y la articulación más cercana.")]}
+cerebro:[
+ ["Axial","En el sagital, paralelo a la línea que une rodilla y rodete del cuerpo calloso (equivale a la línea comisural). En el coronal, perpendicular a la línea media, igualando ambos lóbulos temporales.","Del foramen magno a la convexidad."],
+ ["Coronal","En el sagital, perpendicular a los axiales. En el axial, perpendicular a la cisura interhemisférica.","Del polo frontal al occipital."],
+ ["Sagital","En el axial y el coronal, paralelo a la cisura interhemisférica. El corte central pasa por la línea media y muestra el acueducto y la hipófisis.","De un lóbulo temporal al otro."]],
+cerebroTC:[
+ ["Axial","En el escanograma lateral, paralelo a la línea que va del reborde supraorbitario al borde posterior del foramen magno. Bajá el mentón o incliná el gantry; si adquirís helicoidal, corregí el plano en la reconstrucción.","De C1 al vértex."],
+ ["Coronal","Perpendicular a los axiales y a la cisura interhemisférica.","Del polo frontal al occipital."],
+ ["Sagital","Paralelo a la cisura interhemisférica.","De un lóbulo temporal al otro."]],
+hipocampo:[
+ ["Coronal","Ubicá un sagital que muestre el hipocampo a lo largo y angulá perpendicular a su eje mayor. En el axial, perpendicular a la línea media.","De la punta temporal al rodete del cuerpo calloso."],
+ ["Axial","En el sagital, paralelo al eje mayor del hipocampo. En el coronal, simétrico.","Todo el lóbulo temporal, o el encéfalo completo."],
+ ["Sagital","Paralelo a la cisura interhemisférica. El volumen isotrópico se reconstruye en los tres planos.","Encéfalo completo."]],
+selar:[
+ ["Coronal","En el sagital medio, perpendicular al piso de la silla turca o paralelo al tallo hipofisario. En el axial, perpendicular a la línea media.","Del ápex orbitario al dorso selar."],
+ ["Sagital","Paralelo a la línea media, con el corte central por el tallo hipofisario.","De un seno cavernoso al otro."],
+ ["Axial","Paralelo al piso de la silla. Es opcional en la mayoría de los protocolos.","Silla turca completa."]],
+oido:[
+ ["Axial","En el coronal, paralelo a la línea que une ambos conductos auditivos internos. En el sagital, paralelo al piso de la fosa anterior.","Del borde superior del peñasco a la punta mastoidea."],
+ ["Coronal","En el axial, paralelo a la línea que une ambos conductos. En el sagital, paralelo al tronco encefálico.","De la cóclea a los canales semicirculares posteriores."],
+ ["Sagital","Oblicuo, perpendicular al eje del conducto de cada lado: muestra los cuatro nervios en corte.","Un bloque por oído."]],
+orbita:[
+ ["Axial","Paralelo al nervio óptico en un sagital que pase por la órbita. En el coronal, a la línea que une ambos globos.","Del techo al piso de la órbita."],
+ ["Coronal","En el axial, perpendicular a la línea media, con ambos globos simétricos.","De los párpados al dorso selar."],
+ ["Sagital","Oblicuo, paralelo a cada nervio óptico sobre el axial.","Un bloque por órbita."]],
+senos:[
+ ["Axial","Paralelo al paladar duro en el sagital. En el coronal, simétrico.","Del seno frontal a los dientes superiores."],
+ ["Coronal","Perpendicular al paladar duro. Muestra el complejo ostiomeatal.","De la pared anterior del seno frontal al seno esfenoidal."],
+ ["Sagital","Paralelo al tabique nasal.","De una pared externa del seno maxilar a la otra."]],
+atm:[
+ ["Sagital","Oblicuo: en el axial, perpendicular al eje mayor de cada cóndilo. Hacé un bloque por lado, con boca cerrada y con boca abierta.","Todo el cóndilo, del borde medial al lateral."],
+ ["Coronal","Oblicuo: en el axial, paralelo al eje mayor de cada cóndilo.","Del conducto auditivo a la eminencia articular."],
+ ["Axial","Se usa como localizador para angular los otros dos.","Ambos cóndilos."]],
+cuello:[
+ ["Axial","En el sagital, paralelo al cuerpo de la mandíbula; para laringe, paralelo a las cuerdas vocales.","De la base del cráneo a la horquilla esternal."],
+ ["Coronal","En el sagital, paralelo a la vía aérea. En el axial, perpendicular a la línea media.","De la mandíbula a las apófisis espinosas."],
+ ["Sagital","Paralelo a la línea media, con el corte central en la tráquea.","Ambas cadenas yugulares."]],
+plexo:[
+ ["Coronal","En el sagital, paralelo a los cuerpos de C5 a T1. Incluí ambas axilas para comparar.","De los cuerpos vertebrales al canal posterior."],
+ ["Sagital","Paralelo a la médula, sobre el lado afectado.","Del canal medular a la axila."],
+ ["Axial","Paralelo a los discos.","De C4 a T2."]],
+cervical:[
+ ["Sagital","En el coronal, paralelo a la columna. En el axial, paralelo a la línea que une cuerpo y apófisis espinosa.","De un agujero de conjunción al otro; del foramen magno a T1."],
+ ["Axial","En el sagital, paralelo a cada disco. En bloque continuo, usá la angulación media.","De C3 a T1."],
+ ["Coronal","Paralelo a los cuerpos vertebrales. Opcional en resonancia, habitual como reconstrucción en tomografía.","De los cuerpos a las láminas."]],
+dorsal:[
+ ["Sagital","En el coronal, paralelo a la columna; si hay escoliosis, seguí el segmento más afectado.","De C7 a L1, con ambos agujeros de conjunción."],
+ ["Axial","En el sagital, paralelo a cada disco o al nivel de la lesión.","Los niveles patológicos o un bloque continuo."],
+ ["Coronal","Paralelo al eje de los cuerpos. Útil en escoliosis y trauma.","De los cuerpos a las láminas."]],
+lumbar:[
+ ["Sagital","En el coronal, paralelo a la columna. En el axial, paralelo a la línea entre cuerpo y apófisis espinosa.","De T12 a S2, de pedículo a pedículo o más."],
+ ["Axial","En el sagital, un bloque por disco, paralelo a sus platillos. L5-S1 es el más angulado.","De L3 a S1 como mínimo; tres cortes o más por disco."],
+ ["Coronal","Paralelo a los cuerpos de L2 a L4. Opcional: escoliosis, raíces o reconstrucción en tomografía.","De los cuerpos a las láminas."]],
+columna:[
+ ["Sagital","En el coronal, paralelo a cada segmento. Superponé las estaciones al menos una vértebra.","Del foramen magno al sacro en 2 o 3 estaciones."],
+ ["Axial","Paralelo a los platillos, solo en los niveles con lesión o compresión.","Desde un nivel sano por encima hasta uno por debajo."],
+ ["Coronal","Paralelo al eje mayor de la columna. Opcional.","Cuerpos y arcos posteriores."]],
+sacro:[
+ ["Coronal","Oblicuo: en el sagital, paralelo al eje mayor de S1 a S3.","De la cara anterior a la posterior del sacro."],
+ ["Axial","Oblicuo: en el sagital, perpendicular al coronal oblicuo.","Ambas articulaciones, de arriba abajo."],
+ ["Sagital","Paralelo a la línea media. Se usa como localizador para angular los otros planos.","Sacro completo."]],
+torax:[
+ ["Axial","Perpendicular al eje del cuerpo.","De los vértices a los ángulos costofrénicos."],
+ ["Coronal","Paralelo al plano de la mesa. Para la vía aérea, seguí la inclinación de la tráquea en el sagital.","Del esternón a la pared posterior."],
+ ["Sagital","Paralelo a la columna y a la línea media.","De una pared lateral a la otra."]],
+corazon:[
+ ["Dos cámaras","Sobre el axial, una línea del centro de la válvula mitral al ápex del ventrículo izquierdo.","Un corte de 6 a 8 mm. Muestra ventrículo y aurícula izquierdos."],
+ ["Cuatro cámaras","Sobre el dos cámaras, del centro de la mitral al ápex. Sobre un eje corto medio, del ángulo inferior del ventrículo derecho a la pared lateral, por el centro del ventrículo izquierdo.","Un corte de 6 a 8 mm. Muestra las cuatro cavidades."],
+ ["Eje corto","Perpendicular al eje largo del ventrículo izquierdo, en dos y en cuatro cámaras. Es paralelo al plano de la válvula mitral.","De la mitral al ápex, con todo el ventrículo: 10 a 12 cortes de 8 mm con 2 mm de separación."],
+ ["Tres cámaras","Sobre un eje corto basal, una línea que pase por la salida aórtica y la pared inferolateral.","Un corte de 6 a 8 mm. Muestra la raíz aórtica, la mitral y el ventrículo izquierdo."]],
+mama:[
+ ["Axial","Un solo bloque para ambas mamas. En el sagital, perpendicular a la pared torácica.","De la axila al surco submamario."],
+ ["Sagital","Un bloque por mama, perpendicular al músculo pectoral.","De la cara interna a la externa, con la cola axilar."],
+ ["Coronal","Paralelo a la pared torácica.","Del pezón al pectoral."]],
+abdomen:[
+ ["Axial","Perpendicular al eje del cuerpo, con la mesa como referencia.","Todo el órgano pedido, con margen por la apnea."],
+ ["Coronal","Paralelo a la mesa. Para riñones, paralelo a su eje mayor en el sagital.","De la pared anterior a la columna."],
+ ["Sagital","Paralelo a la línea media.","De un flanco al otro."]],
+colangio:[
+ ["Coronal","Oblicuo: en el axial, paralelo a la cabeza del páncreas y al colédoco. Los bloques gruesos giran en abanico, unos 15° cada uno, con centro en el colédoco.","Vía biliar, vesícula y conducto pancreático."],
+ ["Axial","Perpendicular al eje del cuerpo.","De la cúpula hepática a la papila."],
+ ["Sagital","Paralelo a la línea media. Opcional, para el colédoco distal.","Cabeza del páncreas y colédoco."]],
+pelvisF:[
+ ["Sagital","Paralelo a la línea media. Es la primera serie: con ella se angulan las demás.","De una pared pélvica a la otra."],
+ ["Axial","El general va perpendicular al cuerpo. El oblicuo va perpendicular al eje del útero o del cuello uterino, según la lesión.","Del fondo uterino al introito."],
+ ["Coronal","Oblicuo: paralelo al eje mayor del útero en el sagital.","Útero y ambos anexos."]],
+prostata:[
+ ["Axial","En el sagital, perpendicular a la interfase entre próstata y recto, o axial recto. Usá la misma angulación en T2, difusión y dinámica.","De las vesículas seminales al ápex."],
+ ["Coronal","Paralelo a la cara posterior de la próstata en el sagital.","De la sínfisis al recto."],
+ ["Sagital","Paralelo a la línea media.","Próstata y vesículas seminales."]],
+recto:[
+ ["Sagital","Paralelo a la línea media. Identificá el tumor antes de angular.","De una pared pélvica a la otra."],
+ ["Axial","Oblicuo: en el sagital, perpendicular al segmento de recto que contiene el tumor. Cambia en cada paciente.","Todo el tumor, con 1 cm por encima y por debajo."],
+ ["Coronal","Oblicuo: paralelo al canal anal. Clave en los tumores bajos.","Canal anal y elevadores."]],
+fistula:[
+ ["Axial","Oblicuo: en el sagital, perpendicular al canal anal.","De los elevadores a la piel perineal."],
+ ["Coronal","Oblicuo: en el sagital, paralelo al canal anal.","Del cóccix a la uretra."],
+ ["Sagital","Paralelo a la línea media. Primera serie, para angular.","Ambas fosas isquioanales."]],
+cadera:[
+ ["Coronal","En el axial, paralelo a la línea que une ambas cabezas femorales.","Del pubis a los glúteos."],
+ ["Axial","Oblicuo: en el coronal, paralelo al eje del cuello femoral del lado afectado. Para ambas caderas, axial recto.","Del techo del acetábulo al trocánter menor."],
+ ["Sagital","Paralelo al eje del cuerpo, sobre la cabeza femoral.","Del acetábulo al trocánter mayor."]],
+hombro:[
+ ["Coronal","Oblicuo: en el axial, paralelo al tendón supraespinoso (o perpendicular a la glena). En el sagital, paralelo a la diáfisis del húmero.","Del subescapular al infraespinoso."],
+ ["Sagital","Oblicuo: perpendicular al supraespinoso, paralelo a la glena.","De la cara externa del húmero a la Y escapular."],
+ ["Axial","Perpendicular al eje del húmero.","De encima del acromion a debajo de la glena."]],
+codo:[
+ ["Coronal","En el axial, paralelo a la línea que une ambos epicóndilos. En el sagital, paralelo al húmero.","De la cara anterior al olécranon."],
+ ["Sagital","En el axial, perpendicular a la línea entre epicóndilos.","De epicóndilo a epicóndilo."],
+ ["Axial","En el coronal, paralelo a la interlínea articular.","De los epicóndilos a la tuberosidad del radio."]],
+muneca:[
+ ["Coronal","En el axial, paralelo a la línea que une el escafoides con el piramidal. En el sagital, paralelo al eje radio, semilunar y tercer metacarpiano.","De los tendones flexores a los extensores."],
+ ["Axial","En el coronal, paralelo a la línea articular del radio.","Del radio distal a la base de los metacarpianos."],
+ ["Sagital","Paralelo al tercer metacarpiano. Para el escafoides, oblicuo a unos 45° siguiendo su eje mayor.","De la estiloides radial a la cubital."]],
+rodilla:[
+ ["Sagital","En el axial, perpendicular a la línea que une los cóndilos posteriores. Para el cruzado anterior, angulá unos 10 a 15° siguiendo el ligamento.","De un ligamento colateral al otro."],
+ ["Coronal","En el axial, paralelo a la línea que une los bordes posteriores de los cóndilos. En el sagital, paralelo al eje de la tibia.","De la rótula al hueco poplíteo."],
+ ["Axial","En el coronal, paralelo a la interlínea articular.","De encima de la rótula a la tuberosidad tibial."]],
+tobillo:[
+ ["Sagital","En el axial, perpendicular a la línea que une ambos maléolos.","De maléolo a maléolo."],
+ ["Coronal","En el axial, paralelo a la línea que une ambos maléolos.","Del astrágalo anterior al tendón de Aquiles."],
+ ["Axial","Paralelo a la superficie articular de la tibia. Para los peroneos, oblicuo a 45°.","De la sindesmosis a la planta."]],
+pie:[
+ ["Eje corto","Perpendicular al eje de los metatarsianos, tanto en el sagital como en el eje largo. Es el plano para el neuroma de Morton.","De las falanges a la base de los metatarsianos."],
+ ["Eje largo","En el sagital, paralelo a los metatarsianos. En el eje corto, paralelo a la línea entre el primero y el quinto.","De la planta al dorso."],
+ ["Sagital","Paralelo al segundo o tercer metatarsiano, o al dedo afectado.","Del primer al quinto dedo."]],
+pierna:[
+ ["Axial","Perpendicular al eje mayor del hueso.","Toda la lesión, con margen por encima y por debajo."],
+ ["Coronal","Paralelo al hueso. En lesiones anteriores o posteriores conviene más el sagital.","Lesión y la articulación más cercana."],
+ ["Sagital","Paralelo al hueso. En lesiones internas o externas conviene más el coronal.","Lesión y la articulación más cercana."]],
+willis:[
+ ["Axial","En el sagital, bloques casi axiales, perpendiculares a las carótidas internas y a la basilar. En el coronal, simétricos.","Del foramen magno a encima del cuerpo calloso, con 20 a 25 % de superposición entre bloques."],
+ ["Coronal","Es una reconstrucción MIP del mismo volumen, perpendicular al axial.","De los sifones carotídeos a las cerebrales posteriores."],
+ ["Sagital","Es una reconstrucción MIP, paralela a la línea media. Separá cada carótida.","De una cerebral media a la otra."]],
+angioCuello:[
+ ["Coronal","En el sagital, paralelo al recorrido de las carótidas, apenas inclinado hacia adelante abajo. En el axial, simétrico.","Del cayado aórtico, adelante, a las arterias vertebrales, atrás."],
+ ["Axial","Perpendicular a los vasos del cuello. En resonancia es el TOF de la bifurcación y el T1 con saturación grasa.","De C6 a la base del cráneo; centrado en la bifurcación, entre C3 y C5."],
+ ["Sagital","Reconstrucción oblicua siguiendo cada carótida, para abrir la bifurcación.","Una por lado."]]
 };
-const PLANDE={"tc-cerebro":["cerebroTC",[16,136]],"tc-cerebro-cc":["cerebroTC",[16,136]],"tc-senos":["senos"],"tc-macizo":["senos",[70,160]],"tc-orbitas":["orbita"],"tc-oidos":["oido"],"tc-atm":["atm"],"tc-cuello":["cuello"],"tc-torax":["torax"],"tc-torax-cc":["torax",[8,186]],"tc-tacar":["torax"],"tc-torax-bd":["torax"],"tc-tep":["torax",[40,146]],"tc-aorta-tor":["torax",[8,198]],"tc-aorta-abd":["abdomen"],"tc-angio-cuello":["cuello",[4,198]],"tc-angio-cerebro":["cerebroTC",[16,140]],"tc-veno-cerebro":["cerebroTC",[14,140]],"tc-mmii":["pierna"],"tc-abdomen":["abdomen"],"tc-abdomen-sc":["abdomen"],"tc-litiasis":["abdomen",[56,198]],"tc-uro":["abdomen",[56,198]],"tc-higado":["abdomen",[4,100]],"tc-pancreas":["abdomen",[6,150]],"tc-suprarrenal":["abdomen",[48,96]],"tc-entero":["abdomen"],"tc-politrauma":["torax",[6,198]],"tc-cervical":["cervical"],"tc-dorsal":["dorsal"],"tc-lumbar":["lumbar"],"tc-hombro":["hombro"],"tc-codo":["codo"],"tc-muneca":["muneca"],"tc-pelvis":["cadera"],"tc-rodilla":["rodilla"],"tc-tobillo":["tobillo"],
-"rm-cerebro":["cerebro"],"rm-acv":["cerebro"],"rm-em":["cerebro"],"rm-tumor":["cerebro"],"rm-epilepsia":["hipocampo"],"rm-hipofisis":["selar"],"rm-cai":["oido"],"rm-orbitas":["orbita"],"rm-atm":["atm"],"rm-tof":["cerebro"],"rm-veno":["cerebro"],"rm-angio-cuello":["cuello"],"rm-cuello":["cuello"],"rm-plexo":["plexo"],"rm-cervical":["cervical"],"rm-dorsal":["dorsal"],"rm-lumbar":["lumbar"],"rm-lumbar-gd":["lumbar"],"rm-columna-total":["columna"],"rm-sacroiliacas":["sacro"],"rm-hombro":["hombro"],"rm-codo":["codo"],"rm-muneca":["muneca"],"rm-mano":["muneca"],"rm-cadera":["cadera"],"rm-pelvis-osea":["cadera"],"rm-rodilla":["rodilla"],"rm-tobillo":["tobillo"],"rm-pie":["pie"],"rm-masa":["pierna"],"rm-higado":["abdomen"],"rm-colangio":["colangio"],"rm-rinon":["abdomen"],"rm-entero":["abdomen"],"rm-pelvis-fem":["pelvisF"],"rm-prostata":["prostata"],"rm-recto":["recto"],"rm-fistula":["fistula"],"rm-mama":["mama"],"rm-corazon":["corazon"]};
-const COLORES={Axial:"#4fd8ff",Coronal:"#6df0a8",Sagital:"#ff86d0","Eje corto":"#4fd8ff","Eje largo":"#6df0a8"};
-let nEsq=0;
-function esquema(vista,tipo,lineas,color,caja){
-  const id="g"+(++nEsq), ori=tipo===0?["A","P"]:["D","I"];
-  const l=(lineas||[]).filter(x=>x[4]>1).map(([,x,y,a,n,s,g])=>`<g transform="rotate(${a} ${x} ${y})"><rect x="${x-g/2}" y="${y-(n-1)*s/2}" width="${g}" height="${(n-1)*s}" fill="${color}" fill-opacity=".05"/>${[...Array(n)].map((_,i)=>{const m=i===(n-1)/2;return `<path d="M${x-g/2} ${(y+(i-(n-1)/2)*s).toFixed(1)}h${g}" stroke="${color}" stroke-width="${m?2.2:.8}" stroke-opacity="${m?1:.85}"/>`}).join("")}</g>`).join("");
-  const b=caja?`<rect x="5" y="${caja[0]}" width="190" height="${caja[1]-caja[0]}" fill="${color}" fill-opacity=".12" stroke="${color}" stroke-width="2"/><path d="M185 ${caja[0]+8}V${caja[1]-8}M180 ${caja[1]-15}l5 7 5-7" fill="none" stroke="${color}" stroke-width="2"/>`:"";
-  return `<svg viewBox="0 0 200 200" role="img"><defs><clipPath id="${id}"><rect width="200" height="200" rx="6"/></clipPath><radialGradient id="${id}v" r=".75"><stop offset=".45" stop-color="#04070c" stop-opacity="0"/><stop offset="1" stop-color="#04070c" stop-opacity=".6"/></radialGradient></defs><g clip-path="url(#${id})"><rect width="200" height="200" fill="#04070c"/>${VISTA[vista]()}<rect width="200" height="200" fill="url(#${id}v)"/>${lineas||caja?`<rect width="200" height="200" fill="#04070c" opacity=".3"/>`:""}${l}${b}</g><g fill="#fff" font-size="13" font-weight="600" stroke="#04070c" stroke-width="3" paint-order="stroke"><text x="5" y="104">${ori[0]}</text><text x="195" y="104" text-anchor="end">${ori[1]}</text></g></svg>`;
+const PLANDE={"tc-cerebro":"cerebroTC","tc-cerebro-cc":"cerebroTC","tc-senos":"senos","tc-macizo":"senos","tc-orbitas":"orbita","tc-oidos":"oido","tc-atm":"atm","tc-cuello":"cuello","tc-torax":"torax","tc-torax-cc":"torax","tc-tacar":"torax","tc-torax-bd":"torax","tc-tep":"torax","tc-aorta-tor":"torax","tc-aorta-abd":"abdomen","tc-angio-cuello":"angioCuello","tc-angio-cerebro":"cerebroTC","tc-veno-cerebro":"cerebroTC","tc-mmii":"pierna","tc-abdomen":"abdomen","tc-abdomen-sc":"abdomen","tc-litiasis":"abdomen","tc-uro":"abdomen","tc-higado":"abdomen","tc-pancreas":"abdomen","tc-suprarrenal":"abdomen","tc-entero":"abdomen","tc-politrauma":"torax","tc-cervical":"cervical","tc-dorsal":"dorsal","tc-lumbar":"lumbar","tc-hombro":"hombro","tc-codo":"codo","tc-muneca":"muneca","tc-pelvis":"cadera","tc-rodilla":"rodilla","tc-tobillo":"tobillo","rm-cerebro":"cerebro","rm-acv":"cerebro","rm-em":"cerebro","rm-tumor":"cerebro","rm-epilepsia":"hipocampo","rm-hipofisis":"selar","rm-cai":"oido","rm-orbitas":"orbita","rm-atm":"atm","rm-tof":"willis","rm-veno":"cerebro","rm-angio-cuello":"angioCuello","rm-cuello":"cuello","rm-plexo":"plexo","rm-cervical":"cervical","rm-dorsal":"dorsal","rm-lumbar":"lumbar","rm-lumbar-gd":"lumbar","rm-columna-total":"columna","rm-sacroiliacas":"sacro","rm-hombro":"hombro","rm-codo":"codo","rm-muneca":"muneca","rm-mano":"muneca","rm-cadera":"cadera","rm-pelvis-osea":"cadera","rm-rodilla":"rodilla","rm-tobillo":"tobillo","rm-pie":"pie","rm-masa":"pierna","rm-higado":"abdomen","rm-colangio":"colangio","rm-rinon":"abdomen","rm-entero":"abdomen","rm-pelvis-fem":"pelvisF","rm-prostata":"prostata","rm-recto":"recto","rm-fistula":"fistula","rm-mama":"mama","rm-corazon":"corazon","tc-coronarias":"torax"};
+const COLORES={Axial:"#4fd8ff",Coronal:"#6df0a8",Sagital:"#ff86d0","Dos cámaras":"#4fd8ff","Cuatro cámaras":"#6df0a8","Eje corto":"#ff86d0","Tres cámaras":"#ffb05c","Eje largo":"#6df0a8"};
+const locDe=id=>{const k=PLANDE[id];return LOCS[id.startsWith("tc-")&&LOCS[k+"TC"]?k+"TC":LOCS[k]?k:k+"TC"]};
+// Ubica cada número al lado de su punto, sin tapar otros puntos ni salirse de la imagen
+function chapas(e){const h=[];return e.map(([x,y],i)=>{let m=1e9,b;for(const d of [11,15,20])for(let k=0;k<12;k++){const a=k*Math.PI/6,u=x+d*Math.cos(a),w=y+d*Math.sin(a);let c=d*.4+(x<100?Math.cos(a):-Math.cos(a));if(u<7||u>193||w<7||w>186)c+=99;for(const [p,q] of h){const z=Math.hypot(u-p,w-q);if(z<12)c+=60}e.forEach(([p,q],j)=>{if(j!==i&&Math.hypot(u-p,w-q)<8)c+=40});if(c<m){m=c;b=[u,w]}}h.push(b);return [x,y,+b[0].toFixed(1),+b[1].toFixed(1)]})}
+const leyenda=v=>`<ol class="ley">${v.e.map(q=>`<li>${q[2]}</li>`).join("")}</ol>`;
+function esquema(v,lineas,color,caja,cortes,refs){
+  const l=!cortes?"":(lineas||[]).map(([,x,y,a,n,s,g])=>`<g transform="rotate(${a} ${x} ${y})"><rect x="${x-g/2}" y="${y-(n-1)*s/2}" width="${g}" height="${(n-1)*s}" fill="${color}" fill-opacity=".07"/>${[...Array(n)].map((_,i)=>{const m=i===Math.floor((n-1)/2);return `<path d="M${x-g/2} ${(y+(i-(n-1)/2)*s).toFixed(1)}h${g}" stroke="${color}" stroke-width="${m?1.9:.6}" stroke-opacity="${m?1:.75}"/>`}).join("")}</g>`).join("");
+  const b=caja?`<rect x="4" y="${caja[0]}" width="192" height="${caja[1]-caja[0]}" fill="${color}" fill-opacity=".12" stroke="${color}" stroke-width="1.6"/><path d="M188 ${caja[0]+8}V${caja[1]-8}M184 ${caja[1]-13}l4 5 4-5" fill="none" stroke="${color}" stroke-width="1.6"/>`:"";
+  const r=refs&&v.e?chapas(v.e).map(([x,y,u,w],i)=>`<path d="M${u} ${w}L${x} ${y}" stroke="#ffe27a" stroke-width=".9"/><circle cx="${x}" cy="${y}" r="1.5" fill="#ffe27a" stroke="#04070c" stroke-width=".5"/><circle cx="${u}" cy="${w}" r="5.4" fill="#ffe27a" stroke="#04070c" stroke-width=".8"/><text x="${u}" y="${w+2.8}" text-anchor="middle" font-size="8" font-weight="700" fill="#04070c">${i+1}</text>`).join(""):"";
+  const o=v.o?`<g fill="#ff9d4d" font-size="7.5" font-weight="700" stroke="#04070c" stroke-width="2.4" paint-order="stroke"><text x="3" y="197">${v.o[0]}</text><text x="197" y="197" text-anchor="end">${v.o[1]}</text></g>`:"";
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${v.n}${refs&&v.e?": "+v.e.map(q=>q[2]).join(", "):""}"><rect width="200" height="200" fill="#000"/><image href="img/${v.f}.webp" width="200" height="200" preserveAspectRatio="none"/>${l}${b}${r}${o}</svg>`;
 }
