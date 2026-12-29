@@ -55,6 +55,25 @@ function figura(e){const[x,y,w,h]=e.caja;
   return `<svg viewBox="0 -8 120 308" role="img" aria-label="Zona a estudiar: ${esc(e.ran)}">${hues(brazosArriba(e))}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="var(--ac)" fill-opacity=".2" stroke="var(--ac)" stroke-width="1.6"/>${e.id==="tc-coronarias"?"":`<path class="laser" d="M4 ${e.centro}H116" stroke="#ff5c6c" stroke-width="1.5" stroke-dasharray="5 3"/>`}</svg>`}
 const ZONAS={"Cabeza":[43,2,34,30],"Cuello":[47,33,26,15],"Tórax":[36,50,48,37],"Abdomen y pelvis":[36,89,48,62],"Columna":[56,34,8,116],"Vascular":null,"Guardia":null,"Huesos y articulaciones":[36,168,48,70]};
 
+/* ---------- Instalación ---------- */
+let pedido=null, ayuda=false, lista_=false;
+const enWeb=()=>!window.claude&&self===top&&/^http/.test(location.protocol), instalada=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+function pasos(){
+  const u=navigator.userAgent, web=location.origin+location.pathname;
+  const chrome=`<a class="btn" href="intent://${web.replace(/^https?:\/\//,"")}#Intent;scheme=https;package=com.android.chrome;end">Abrir en Chrome</a>`;
+  if(/iPhone|iPad/.test(u))return "<ol><li>Abrí esta página en Safari.</li><li>Tocá el botón Compartir.</li><li>Elegí Agregar a inicio.</li></ol>";
+  if(!/Android/.test(u))return `<p>Estás en una computadora. Para tenerla en el teléfono, abrí esta dirección en Chrome del celular:</p><p><b>${esc(web)}</b></p><p class="nota">Para instalarla en esta computadora, usá el ícono de instalar en la barra de direcciones de Chrome.</p>`;
+  if(/; wv\)|FBAN|FBAV|Instagram|WhatsApp/.test(u))return `<p>Estás viendo la guía dentro de otra app, y desde ahí no se puede instalar. Abrila en Chrome:</p>${chrome}`;
+  if(/SamsungBrowser/.test(u))return `<ol><li>Tocá el menú de tres rayas.</li><li>Elegí Agregar página a y después Pantalla de inicio.</li></ol><p>También podés instalarla desde Chrome:</p>${chrome}`;
+  return `<ol><li>Tocá los tres puntos, arriba a la derecha.</li><li>Elegí Instalar app o Agregar a pantalla de inicio.</li><li>Confirmá con Instalar.</li></ol><p>Si el menú no muestra esa opción, abrí la guía directamente en Chrome y en una pestaña que no sea de incógnito:</p>${chrome}`}
+const instalador=()=>lista_?'<p class="av" role="status">Lista. Buscá el ícono TC y RM en tu teléfono.</p>':!enWeb()||instalada()?"":`<button class="btn" id="instalar" style="width:100%;justify-content:center;margin:0 0 14px" aria-expanded="${ayuda}">Instalar app en el teléfono</button>${ayuda?`<div class="pan" style="margin:0 0 14px" role="status">${pasos()}</div>`:""}`;
+const verInst=()=>{const e=$("inst");if(e)e.innerHTML=instalador()};
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();pedido=e;ayuda=false;verInst()});
+addEventListener("appinstalled",()=>{lista_=true;pedido=null;verInst()});
+async function instalar(){
+  if(!pedido){ayuda=!ayuda;verInst();return}
+  const p=pedido;pedido=null;p.prompt();const r=await p.userChoice.catch(()=>null);if(r?.outcome!=="accepted"){ayuda=true;verInst()}}
+
 /* ---------- Estudios ---------- */
 let reg=null,q="";
 const estrella=(id)=>`<button class="fav" data-fav="${id}" aria-pressed="${!!datos.fav[id]?.v}" aria-label="Favorito: ${esc(porId[id].n)}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/></svg></button>`;
@@ -80,7 +99,7 @@ function resultados(){
 const equipo=c=>`<svg viewBox="0 0 104 88" aria-hidden="true"><path d="M18 78V30Q18 6 52 6T86 30V78Z" fill="#dfe8f0"/><path d="M18 78V30Q18 6 52 6 30 10 28 34V78Z" fill="#a9b8c6"/><circle cx="52" cy="40" r="25" fill="${c}"/><circle cx="52" cy="40" r="18" fill="#071523"/><path d="M36 50H68L84 66H20Z" fill="#8fa2b4"/><path d="M20 66H84V71H20Z" fill="#eef4f9"/><path d="M36 71H68V84H36Z" fill="#c3d0dc"/></svg>`;
 function inicio(){
   const a=actuales(), c={}; a.forEach(e=>c[e.r]=(c[e.r]||0)+1); if(reg&&!c[reg])reg=null;
-  band.innerHTML=`<div class="in"><div class="seg"><button data-modo="tc" style="--c:#ff9d4d;--d:#5a2a0a" aria-pressed="${datos.modo==="tc"}">${equipo("#ff9d4d")}<span>Tomo<wbr>grafía</span></button><button data-modo="rm" style="--c:#4fc9ff;--d:#0b3d66" aria-pressed="${datos.modo==="rm"}">${equipo("#4fc9ff")}<span>Reso<wbr>nancia</span></button></div>
+  band.innerHTML=`<div class="in"><div id="inst">${instalador()}</div><div class="seg"><button data-modo="tc" style="--c:#ff9d4d;--d:#5a2a0a" aria-pressed="${datos.modo==="tc"}">${equipo("#ff9d4d")}<span>Tomo<wbr>grafía</span></button><button data-modo="rm" style="--c:#4fc9ff;--d:#0b3d66" aria-pressed="${datos.modo==="rm"}">${equipo("#4fc9ff")}<span>Reso<wbr>nancia</span></button></div>
   <h1>${datos.modo==="tc"?"TC <em>Alexion 16</em>":"RM <em>Sempra 1,5 T</em>"}</h1>
   <div class="busca"><input id="q" type="search" autocomplete="off" aria-label="Buscar un estudio" placeholder="Escribí la región o el estudio" value="${esc(q)}"><button id="borrar" aria-label="Borrar búsqueda" ${q?"":"hidden"}>×</button></div>
   <div class="mapa" id="mapa" ${q?"hidden":""}><svg viewBox="4 -2 112 302" aria-hidden="true">${hues(false)}${Object.entries(ZONAS).filter(([r,z])=>z&&c[r]).map(([r,z])=>`<rect data-r="${r}" x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" rx="3" fill="var(--ac)" fill-opacity="${reg===r?.38:.06}" stroke="var(--ac)" stroke-opacity="${reg===r?1:.6}"/>`).join("")}</svg>
@@ -188,11 +207,12 @@ function pintar(quieto){
 addEventListener("hashchange",()=>pintar());
 history.scrollRestoration="manual";
 document.addEventListener("click",ev=>{
-  const b=ev.target.closest("[data-fav],[data-modo],[data-r],[data-plano],#borrar,#zlimpia,#copiar,#recuperar"); if(!b)return;
+  const b=ev.target.closest("[data-fav],[data-modo],[data-r],[data-plano],#instalar,#borrar,#zlimpia,#copiar,#recuperar"); if(!b)return;
   if(b.dataset.fav){const i=b.dataset.fav,v=!datos.fav[i]?.v;datos.fav[i]={v,m:Date.now()};document.querySelectorAll(`[data-fav="${i}"]`).forEach(x=>x.setAttribute("aria-pressed",v));guardar(i)}
   else if(b.dataset.modo){datos.modo=b.dataset.modo;reg=null;local();pintar(true)}
   else if(b.dataset.r!==undefined){reg=b.dataset.r&&b.dataset.r!==reg?b.dataset.r:null;inicio()}
   else if(b.dataset.plano){plano=+b.dataset.plano;$("planos").innerHTML=planos(porId[vista()])}
+  else if(b.id==="instalar")instalar();
   else if(b.id==="borrar"){q="";inicio();$("q").focus()}
   else if(b.id==="zlimpia"){document.querySelectorAll(".chk input").forEach(i=>i.checked=false);tamizar();scrollTo(0,0)}
   else if(b.id==="copiar"){const t=JSON.stringify({notas:datos.notas,fav:datos.fav});$("resp").value=t;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>estado("Copiado."),()=>{$("resp").select();estado("Seleccionado: copialo a mano.")})}
