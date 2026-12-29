@@ -1,0 +1,210 @@
+{
+const $=i=>document.getElementById(i), band=$("band"), main=$("main");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const li=a=>"<ul>"+a.map(x=>`<li>${x}</li>`).join("")+"</ul>";
+const fmt=(n,d=0)=>n.toLocaleString("es-AR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const TODOS=[...TC,...RM], porId=Object.fromEntries(TODOS.map(e=>[e.id,e]));
+TODOS.forEach(e=>e.k=norm(e.n+" "+e.s+" "+e.r));
+const esTC=e=>e.id.startsWith("tc-");
+
+/* ---------- Guardado: en el teléfono siempre; en la cuenta si la página lo permite ---------- */
+const CLAVE="guia-tc-rm-v1";
+let datos={notas:{},fav:{},vistos:[],modo:"tc"};
+try{datos={...datos,...JSON.parse(localStorage.getItem(CLAVE)||"{}")}}catch{}
+const local=()=>{try{localStorage.setItem(CLAVE,JSON.stringify(datos));return true}catch{return false}};
+let nube=null, cola={}, pend={};
+const doc=id=>({nota:datos.notas[id]?.t||"",fav:!!datos.fav[id]?.v,m:Math.max(datos.notas[id]?.m||0,datos.fav[id]?.m||0)});
+const estado=t=>{const e=$("est");if(e)e.textContent=t};
+function guardar(id){
+  const ok=local(); if(!id)return;
+  if(!nube){estado(ok?"Guardado en este teléfono.":"No se pudo guardar. Copiá la nota antes de cerrar.");return}
+  estado("Guardando.");
+  clearTimeout(pend[id]);
+  pend[id]=setTimeout(()=>{cola[id]=(cola[id]||Promise.resolve()).then(()=>nube.doc(id).set(doc(id))).then(()=>estado("Guardado en tu cuenta.")).catch(()=>estado(ok?"Guardado en este teléfono. No se pudo copiar a tu cuenta.":"No se pudo guardar."))},600);
+}
+async function conectar(){
+  if(!window.claude?.use)return;
+  try{
+    const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]); if(!db||!user)return;
+    const uid=await user.id(); if(!uid)return;
+    const col=db.collection("data/users/"+uid), snap=await col.get(); if(snap.metadata?.fromCache)return;
+    const remoto={};
+    snap.docs.forEach(d=>{const v=d.data();remoto[d.id]=v;if(!porId[d.id])return;
+      if((v.m||0)>doc(d.id).m){datos.notas[d.id]={t:String(v.nota||""),m:v.m};datos.fav[d.id]={v:!!v.fav,m:v.m}}});
+    nube=col; local();
+    for(const id of new Set([...Object.keys(datos.notas),...Object.keys(datos.fav)]))if(doc(id).m>(remoto[id]?.m||0))guardar(id);
+    if(document.activeElement?.tagName!=="TEXTAREA"&&document.activeElement?.tagName!=="INPUT")pintar(true);
+  }catch{}
+}
+
+/* ---------- Figura ---------- */
+const hues=(tc)=>{const c="#bfe3ff",sim=f=>`<g>${f}</g><g transform="matrix(-1 0 0 1 120 0)">${f}</g>`,l=(d,w=2.6)=>`<path d="${d}" stroke-width="${w}"/>`;
+ const vt=[...Array(23)].map((_,i)=>{const w=3.4+i*.13;return `<rect x="${60-w}" y="${(38+i*4.55).toFixed(1)}" width="${2*w}" height="3.3" rx="1" fill="#e4f3ff" fill-opacity=".8"/>`}).join("");
+ const cost=[...Array(10)].map((_,i)=>{const y=52+i*4.4,w=[9,13,16,18,19,20,20.500,20.500,19.500,18][i];return l(`M57 ${y}C${57-w*.7} ${y-3} ${59-w*1.15} ${y+3} ${60-w} ${y+7}${i<7?`C${61-w} ${y+12} ${52-w*.1} ${y+12} 57 ${y+8+i*.3}`:""}`,1.2)}).join("");
+ const brazo=tc?l("M36 55L25 34",3.2)+l("M25 32L26 6M23 31L23 7",1.8)+l("M23 5L20 -4M24 5V-6M26 5L28 -4",1.2):l("M35 55L27 94",3.4)+l("M27 97L21 131M25 96L17.500 129",1.9)+[0,1,2,3].map(i=>l(`M${16.500+i*1.700} 134L${11+i*2.600} ${151+i*1.500}`,1.3)).join("")+l("M20.500 134L24 145",1.2);
+ return `<g fill="none" stroke="${c}" stroke-linecap="round" stroke-linejoin="round">
+ <path fill="#2f8fdc" fill-opacity=".13" stroke="#6bbcff" stroke-opacity=".5" stroke-width=".8" d="M53 34C52 40 46 43 38 45 30 47 27 53 26 62L${tc?"14 34 14 4 32 4 38 50 37 62 40 96 38 124":"20 94 8 132 7 154 20 158 27 132 36 96 37 72 40 98 38 124"}C35 140 36 160 38 184L42 222 43 284 36 296 56 296 57 226 59 160H61L63 226 64 296 84 296 77 284 78 222 82 184C84 160 85 140 82 124L80 98 ${tc?"83 62 82 50 88 4 106 4 106 34":"83 72 84 96 93 132 100 158 113 154 112 132 100 94"} 94 62C93 53 90 47 82 45 74 43 68 40 67 34Z"/>
+ <path fill="${c}" fill-opacity=".34" stroke-width="1.3" d="M60 2C49 2 45 9 46 17 46 21 48 23 49 26L51 33Q60 40 69 33L71 26C72 23 74 21 74 17 75 9 71 2 60 2Z"/><g fill="#04121f" stroke-width=".8"><ellipse cx="54.500" cy="17.500" rx="3.900" ry="3.400"/><ellipse cx="65.500" cy="17.500" rx="3.900" ry="3.400"/><path d="M60 21l-2 4.500h4z"/></g>${l("M54 30.500H66M56 29v3M58.700 29v3M61.300 29v3M64 29v3",.9)}
+ ${vt}${l("M60 52V80",3)}${sim(cost+l("M58 49Q46 44 36 51",2)+l("M39 53L49 56 45 75Z",1.2)+`<circle cx="36" cy="54" r="3.400" fill="${c}" fill-opacity=".5"/>`+brazo+
+ `<path fill="${c}" fill-opacity=".34" stroke-width="1.300" d="M56 142C52 134 43 129 38 134 36 142 41 151 47 154L46 163Q50 170 58 165L58 161Q51 163 52 156L56 152Z"/><circle cx="45" cy="157" r="3.600" fill="${c}" fill-opacity=".6"/>`+l("M43 158L38 162",3)+l("M38 163L46 214",3.600)+`<ellipse cx="46.500" cy="218" rx="4.600" ry="3" fill="${c}" fill-opacity=".5"/>`+l("M47 224L48 280",3)+l("M43 225L45 280",1.300)+l("M48 284L40 293M49 285L46 294M50 285L52 294",1.700))}
+ <path fill="${c}" fill-opacity=".4" stroke-width="1" d="M54 142H66L62 158H58Z"/></g>`};
+// brazos abajo cuando la zona no es de tronco
+const brazosArriba=e=>esTC(e)&&/arriba/i.test(e.pos)&&!/afectado al costado|sobre la cabeza/i.test(e.pos)&&e.r!=="Huesos y articulaciones"||e.id==="tc-pelvis";
+function figura(e){const[x,y,w,h]=e.caja;
+  return `<svg viewBox="0 -8 120 308" role="img" aria-label="Zona a estudiar: ${esc(e.ran)}">${hues(brazosArriba(e))}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="var(--ac)" fill-opacity=".2" stroke="var(--ac)" stroke-width="1.6"/>${e.id==="tc-coronarias"?"":`<path class="laser" d="M4 ${e.centro}H116" stroke="#ff5c6c" stroke-width="1.5" stroke-dasharray="5 3"/>`}</svg>`}
+const ZONAS={"Cabeza":[43,2,34,30],"Cuello":[47,33,26,15],"Tórax":[36,50,48,37],"Abdomen y pelvis":[36,89,48,62],"Columna":[56,34,8,116],"Vascular":null,"Guardia":null,"Huesos y articulaciones":[36,168,48,70]};
+
+/* ---------- Estudios ---------- */
+let reg=null,q="";
+const estrella=(id)=>`<button class="fav" data-fav="${id}" aria-pressed="${!!datos.fav[id]?.v}" aria-label="Favorito: ${esc(porId[id].n)}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z"/></svg></button>`;
+const item=e=>`<li><a href="#${e.id}"><b>${esc(e.n)}</b><small>${q||vista()==="mio"?(esTC(e)?"Tomografía":"Resonancia")+", "+esc(e.r.toLowerCase()):esc(e.ind)}${datos.notas[e.id]?.t?" Con nota tuya.":""}</small></a>${estrella(e.id)}</li>`;
+const lista=a=>`<ul class="lista">${a.map(item).join("")}</ul>`;
+const actuales=()=>datos.modo==="tc"?TC:RM;
+function buscar(){
+  const t=norm(q).split(/\s+/).filter(Boolean);
+  const pun=e=>(norm(e.n).startsWith(t[0])?4:0)+(norm(e.n).includes(t.join(" "))?3:0)+(actuales().includes(e)?1:0);
+  return TODOS.filter(e=>t.every(w=>e.k.includes(w))).sort((a,b)=>pun(b)-pun(a));
+}
+function resultados(){
+  let h="";
+  if(q.trim()){const r=buscar();h=r.length?`<div class="pan"><h2>${r.length} ${r.length===1?"estudio":"estudios"}</h2>${lista(r)}</div>`:`<p class="vacio pan">No hay estudios con “${esc(q)}”. Probá con la región, por ejemplo “rodilla” o “tórax”.</p>`}
+  else{
+    const a=actuales(), g=reg?[reg]:[...new Set(a.map(e=>e.r))];
+    if(!reg){const f=a.filter(e=>datos.fav[e.id]?.v), v=datos.vistos.map(i=>porId[i]).filter(e=>e&&a.includes(e)).slice(0,4);
+      if(f.length)h+=`<div class="pan tip"><h2>Favoritos</h2>${lista(f)}</div>`; if(v.length)h+=`<div class="pan"><h2>Vistos hace poco</h2>${lista(v)}</div>`}
+    h+=g.map(r=>`<section class="pan"><h2>${r}</h2>${lista(a.filter(e=>e.r===r))}</section>`).join("");
+  }
+  $("res").innerHTML=h;
+}
+const equipo=c=>`<svg viewBox="0 0 104 88" aria-hidden="true"><path d="M18 78V30Q18 6 52 6T86 30V78Z" fill="#dfe8f0"/><path d="M18 78V30Q18 6 52 6 30 10 28 34V78Z" fill="#a9b8c6"/><circle cx="52" cy="40" r="25" fill="${c}"/><circle cx="52" cy="40" r="18" fill="#071523"/><path d="M36 50H68L84 66H20Z" fill="#8fa2b4"/><path d="M20 66H84V71H20Z" fill="#eef4f9"/><path d="M36 71H68V84H36Z" fill="#c3d0dc"/></svg>`;
+function inicio(){
+  const a=actuales(), c={}; a.forEach(e=>c[e.r]=(c[e.r]||0)+1); if(reg&&!c[reg])reg=null;
+  band.innerHTML=`<div class="in"><div class="seg"><button data-modo="tc" style="--c:#ff9d4d;--d:#5a2a0a" aria-pressed="${datos.modo==="tc"}">${equipo("#ff9d4d")}<span>Tomo<wbr>grafía</span></button><button data-modo="rm" style="--c:#4fc9ff;--d:#0b3d66" aria-pressed="${datos.modo==="rm"}">${equipo("#4fc9ff")}<span>Reso<wbr>nancia</span></button></div>
+  <h1>${datos.modo==="tc"?"TC <em>Alexion 16</em>":"RM <em>Sempra 1,5 T</em>"}</h1>
+  <div class="busca"><input id="q" type="search" autocomplete="off" aria-label="Buscar un estudio" placeholder="Escribí la región o el estudio" value="${esc(q)}"><button id="borrar" aria-label="Borrar búsqueda" ${q?"":"hidden"}>×</button></div>
+  <div class="mapa" id="mapa" ${q?"hidden":""}><svg viewBox="4 -2 112 302" aria-hidden="true">${hues(false)}${Object.entries(ZONAS).filter(([r,z])=>z&&c[r]).map(([r,z])=>`<rect data-r="${r}" x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" rx="3" fill="var(--ac)" fill-opacity="${reg===r?.38:.06}" stroke="var(--ac)" stroke-opacity="${reg===r?1:.6}"/>`).join("")}</svg>
+  <div class="regs"><button data-r="" aria-pressed="${!reg}"><span>Todos</span><span>${a.length}</span></button>${Object.keys(c).map(r=>`<button data-r="${r}" aria-pressed="${reg===r}"><span>${r}</span><span>${c[r]}</span></button>`).join("")}</div></div></div>`;
+  main.innerHTML=`<div id="res"></div>${datos.modo==="rm"?'<a class="btn" href="#secuencias">Qué muestra cada secuencia</a>':""}<p class="nota" style="margin-top:28px">Guía de consulta. No reemplaza los protocolos de tu servicio ni la indicación médica. Confirmá los valores en tu consola.</p>`;
+  resultados();
+}
+
+/* ---------- Ficha ---------- */
+const tiempo=(largo,det,hp,rot)=>largo/(det*hp)*rot;
+const pan=(t,c,k="")=>`<section class="pan ${k}"><h2>${t}</h2>${c}</section>`;
+const COLSEC={t1:"#e79bf5",t1fs:"#e79bf5",mprage:"#e79bf5",vibe:"#e79bf5",dixon:"#e79bf5",cemra:"#ffd84d",lge:"#ffd84d",t2:"#5cb8ff",t2fs:"#5cb8ff",haste:"#5cb8ff",space:"#5cb8ff",ciss:"#5cb8ff",trufi:"#5cb8ff",cine:"#5cb8ff",mrcp2:"#5cb8ff",mrcp3:"#5cb8ff",flair:"#b39dff",dwi:"#5fe3a1",dwia:"#5fe3a1",dwip:"#5fe3a1",swi:"#ff7d9c",medic:"#ff7d9c",tof:"#ffb05c",pc:"#ffb05c",pd:"#5fdcd6",pdfs:"#5fdcd6",stir:"#ffd84d"};
+const NOMV=["Sagital","Coronal","Axial"];
+function planTabs(e){const d=PLANDE[e.id];if(!d)return null;const p=PLAN[d[0]],t=[];
+  const caja=d[1]||p.r; if(esTC(e)&&caja)t.push({p:"Rango",caja,t:e.ran,f:e.cen});
+  return {p,t:t.concat(p.c)}}
+let plano=0;
+function planos(e){const x=planTabs(e);if(!x)return "";if(plano>=x.t.length)plano=0;const c=x.t[plano],col=n=>COLORES[n]||"#ff9d4d",k=col(c.p),pie=e.id==="rm-pie"||e.id==="tc-tobillo"&&false;
+  const nom=i=>pie&&i?["","Eje corto","Eje largo"][i]:NOMV[i];
+  let f;
+  if(c.caja)f=[1,0].map(i=>`<figure>${esquema(x.p.v[i],i,null,"#ff9d4d",c.caja)}<figcaption>${i?"Escanograma frontal":"Escanograma lateral"}</figcaption></figure>`).join("");
+  else{const vs=[...new Set(c.on.map(o=>o[0]))],r=pie?["Sagital","Eje corto","Eje largo"].indexOf(c.p):c.p==="Eje largo"||c.p==="Eje corto"?-1:NOMV.indexOf(c.p);
+    f=vs.map(i=>`<figure>${esquema(x.p.v[i],i,c.on.filter(o=>o[0]===i),k)}<figcaption>Sobre el ${nom(i).toLowerCase()}</figcaption></figure>`).join("")+(r>=0&&!vs.includes(r)?`<figure>${esquema(x.p.v[r],r)}<figcaption>Así se ve el corte ${c.p.toLowerCase()}</figcaption></figure>`:"")}
+  return `<div class="tabs">${x.t.map((q,i)=>`<button data-plano="${i}" style="--c:${col(q.p)}" aria-pressed="${i===plano}">${q.p}</button>`).join("")}</div><div class="loc">${f}</div>
+  <dl><dt>${c.caja?"Qué abarca":"Cómo se angula"}</dt><dd>${c.t}</dd><dt>${c.caja?"Centrado":"Cobertura"}</dt><dd>${c.f}</dd></dl><p class="nota">Esquema didáctico, no es una imagen de paciente.${c.caja?(/^tc-(aorta-tor|politrauma|mmii)$/.test(e.id)?" El recorrido completo sigue fuera de este esquema: miralo en la figura de arriba.":""):esTC(e)?" En tomografía este plano se arma al reconstruir el volumen.":" La línea gruesa marca el corte central."}</p>`}
+function fichaTC(e){
+  let h="";
+  if(e.adq){const a=ADQ[e.adq], s=tiempo(e.largo,a.det,a.hp,a.rot), rap=tiempo(e.largo,a.det,23,a.rot);
+    let x=`<div class="num">${[["Tensión",a.kv+" kV"],["Exposición",e.exp||a.exp],["Detector","16 x "+fmt(a.det,a.det<1?1:0)+" mm"],["Rotación",fmt(a.rot,2)+" s"],["Helical pitch",a.hp+" ("+fmt(a.hp/16,2)+")"],["Tiempo estimado",Math.round(s)+" s para "+fmt(e.largo/10)+" cm"]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join("")}</div>
+    <p class="nota">${a.ref?"Punto de partida: "+a.ref+".":"Valores orientativos para un equipo de 16 filas."} Confirmá con los protocolos cargados en tu consola.</p>`;
+    if(s>15&&a.hp<23&&/Tórax|Abdomen|Guardia/.test(e.r))x+=`<p class="av">Apnea larga. Con helical pitch 23 baja a unos ${Math.round(rap)} s, con algo más de ruido.</p>`;
+    h+=pan("Adquisición",x)}
+  if(e.fases)h+=pan("Contraste y fases",e.fases.map(f=>`<div class="sec"><h3>${f[0]}: ${f[1].charAt(0).toLowerCase()+f[1].slice(1)}</h3>${f[2]?`<p>${f[2]}</p>`:""}</div>`).join(""));
+  if(e.rec.length)h+=pan("Reconstrucciones",li(e.rec));
+  return h}
+function fichaRM(e){
+  return pan("Secuencias",e.seq.map(([p,k,c,n])=>{const s=SEC[k];return `<div class="sec"><div class="t"><span class="chip" style="--k:${COLSEC[k]}">${s[0]}</span><h3>${p}</h3></div><p class="v"><span>TR <b>${s[1]}</b></span><span>TE <b>${s[2]}</b></span><span>Corte <b>${c}${/mm/.test(c)?"":" mm"}</b></span></p>${n||s[3]?`<p>${[n,s[3]].filter(Boolean).join(". ")}</p>`:""}</div>`}).join("")+`<p class="nota">TR y TE en ms. Corte: espesor / separación. Valores orientativos a 1,5 T; mandan los protocolos cargados en tu equipo.</p>`)+(e.acr?pan("Mínimo de calidad del ACR",`<p>${e.acr}</p>`):"")+pan("Gadolinio",`<p>${e.gd}</p>`)}
+function ficha(e,q){
+  if(!q)plano=0; datos.modo=esTC(e)?"tc":"rm"; datos.vistos=[e.id,...datos.vistos.filter(i=>i!==e.id)].slice(0,12); local();
+  band.innerHTML=`<div class="in"><div class="cab"><a href="#estudios">‹ Estudios</a>${estrella(e.id)}</div><h1>${esc(e.n)}</h1>
+  <div class="ficha">${figura(e)}<dl>${e.bob?`<dt>Bobina</dt><dd>${e.bob}</dd>`:""}<dt>Centrado</dt><dd>${e.cen}</dd><dt>Rango</dt><dd>${e.ran}</dd></dl></div></div>`;
+  const pl=planos(e);
+  main.innerHTML=(pl?`<section class="pan"><h2>Planificación</h2><div id="planos">${pl}</div></section>`:"")+pan("Posición y preparación",`<p>${e.pos}</p>${e.prep?`<p>${e.prep}</p>`:""}<p class="nota">Se pide por: ${/^[A-Z]{2}/.test(e.ind)?e.ind:e.ind.charAt(0).toLowerCase()+e.ind.slice(1)}</p>`)+(esTC(e)?fichaTC(e):fichaRM(e))+pan("Consejos",li(e.tips),"tip")+pan("Errores comunes",li(e.err),"err")+
+  `<section class="pan"><h2><label for="nota" style="font:inherit">Mis notas</label></h2><textarea id="nota" data-id="${e.id}" placeholder="Lo que usa tu servicio: kV, mA, volumen, retardo, secuencias.">${esc(datos.notas[e.id]?.t||"")}</textarea><div class="est" id="est" role="status"></div></section>`;
+}
+const SECINFO=[["T1","#e79bf5","Anatomía","Líquido oscuro, grasa brillante. La sustancia blanca se ve más clara que la gris. Es la base para comparar antes y después del gadolinio."],["T2","#5cb8ff","Patología","Líquido brillante. Edema, tumores e inflamación suelen verse claros. La sustancia gris se ve más clara que la blanca."],["FLAIR","#b39dff","Lesiones junto al líquido","Es un T2 con el líquido cefalorraquídeo apagado. Destaca placas, gliosis e isquemia subaguda cerca de los ventrículos."],["DWI","#5fe3a1","Isquemia aguda","Brilla donde el agua se mueve menos: infarto reciente, absceso, tumor muy celular. Se lee siempre junto con el ADC."],["ADC","#ffd84d","Confirmación","Mapa que acompaña a la difusión. La restricción verdadera se ve oscura; si también brilla, es efecto T2."],["SWI y T2*","#ff7d9c","Sangre y calcio","Se ven muy oscuros los productos de la sangre, el calcio y las venas. Útil en trauma, microsangrados y cavernomas."],["PD","#5fdcd6","Articulaciones","Buen detalle de meniscos, cartílago y ligamentos. Con saturación grasa muestra además el edema óseo."],["STIR","#ffd84d","Edema con grasa apagada","Anula la grasa de manera pareja, incluso cerca de metal o lejos del centro. No se usa después del gadolinio: puede apagar el realce."],["TOF","#ffb05c","Arterias sin contraste","La sangre que entra al corte brilla. Funciona mejor perpendicular al flujo; el flujo lento puede perderse."]];
+function secuencias(){datos.modo="rm";band.innerHTML='<div class="in"><div class="cab"><a href="#estudios">‹ Estudios</a></div><h1>Qué muestra <em>cada secuencia</em></h1></div>';
+  main.innerHTML=SECINFO.map(s=>`<section class="pan"><div class="sec"><div class="t"><span class="chip" style="--k:${s[1]}">${s[0]}</span><h3>${s[2]}</h3></div><p>${s[3]}</p></div></section>`).join("")+pan("T1 y T2 de un vistazo",tabla([["Tejido","T1","T2"],["Líquido","Oscuro","Brillante"],["Grasa","Brillante","Brillante en TSE"],["Sustancia blanca","Más clara","Más oscura"],["Sustancia gris","Más oscura","Más clara"],["Edema","Oscuro","Brillante"],["Hueso cortical y aire","Oscuro","Oscuro"]]))}
+
+/* ---------- Otras pantallas ---------- */
+const titulo=(t,s)=>band.innerHTML=`<div class="in"><h1>${t}</h1><p style="margin:8px 0 0">${s}</p></div>`;
+const tabla=t=>`<table class="${t[0].length===2?"dosc":""}"><thead><tr>${t[0].map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${t.slice(1).map(f=>`<tr>${f.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+const plegable=(c,i)=>`<details ${i===0?"open":""}><summary>${c.t}</summary><div>${c.tabla?tabla(c.tabla):""}${c.p?li(c.p):""}${c.f?`<p class="nota">Fuente: ${c.f}.</p>`:""}</div></details>`;
+function contraste(){titulo("Contraste","Yodo y gadolinio para adultos.");
+  main.innerHTML=`<section class="alerta"><h2>Reacción aguda</h2><ol>${REACCION.map(x=>`<li>${x}</li>`).join("")}</ol></section>${CONTRASTE.map((c,i)=>plegable(c,i+1)).join("")}`}
+function seguridad(){titulo("Seguridad en resonancia","El imán está siempre encendido.");
+  main.innerHTML=`<section class="pan"><h2>Preguntas antes de entrar</h2><p>Marcá lo que el paciente responda que sí. No se guarda nada.</p>${TAMIZAJE.map((t,i)=>`<label class="chk"><input type="checkbox" id="z${i}" data-n="${t[1]}">${t[0]}</label>`).join("")}<div class="res" id="zres" role="status"></div><button class="btn" id="zlimpia">Paciente nuevo</button></section>${SEGURIDAD.map((c,i)=>plegable(c,i+1)).join("")}`;
+  tamizar()}
+function tamizar(){const m=[...document.querySelectorAll(".chk input:checked")], alto=m.some(i=>i.dataset.n==="alto");
+  $("zres").innerHTML=alto?"<b>No ingresa todavía</b>Hay que identificar marca y modelo, o descartar metal, y que lo autorice el médico responsable.":m.length?"<b>Consultar antes</b>Verificá la condición del dispositivo o el cuidado que corresponda antes de ingresar.":"<b>Sin alertas marcadas</b>Completá igual el formulario de tu servicio y revisá bolsillos, hebillas, audífonos, tarjetas y celular."}
+const campo=(id,t,v,min,max,st="any")=>`<label for="${id}">${t}<input id="${id}" type="number" inputmode="decimal" value="${v}" min="${min}" max="${max}" step="${st}"></label>`;
+function calcular(){titulo("Calcular","Los campos arrancan con un ejemplo.");
+  main.innerHTML=`<section class="pan"><h2>Apnea y volumen de contraste</h2><div class="campos">${campo("clargo","Recorrido (cm)",25,1,200)}
+  <label for="cdet">Detector<select id="cdet"><option value="1">16 x 1 mm</option><option value="0.5">16 x 0,5 mm</option></select></label>
+  <label for="chp">Helical pitch<select id="chp"><option value="23">23 (Fast)</option><option value="15">15 (Standard)</option><option value="11">11 (Detail)</option></select></label>
+  <label for="crot">Rotación<select id="crot"><option value="0.75">0,75 s</option><option value="1">1 s</option><option value="1.5">1,5 s</option></select></label>
+  ${campo("cflu","Caudal (mL/s)",4,0.5,8)}${campo("cext","Segundos extra de inyección",8,0,30)}</div><div class="res" id="r1"></div>
+  </section><section class="pan"><h2>Filtrado glomerular</h2><div class="campos">${campo("fcr","Creatinina (mg/dL)",1,0.2,20)}${campo("fed","Edad (años)",60,18,110)}<label for="fse">Sexo<select id="fse"><option value="f">Femenino</option><option value="m">Masculino</option></select></label></div><div class="res" id="r2"></div>
+  </section><section class="pan"><h2>Gadolinio</h2><div class="campos">${campo("gpe","Peso (kg)",70,3,250)}<label for="gag">Agente<select id="gag"><option value="0.2">Gadoterato, gadoteridol o gadobenato (0,5 M)</option><option value="0.1">Gadobutrol (1 M)</option><option value="0.1x">Gadoxetato (0,25 M)</option><option value="0.1y">Gadopiclenol (0,5 M)</option></select></label></div><div class="res" id="r3"></div>
+  </section><section class="pan"><h2>Dosis efectiva en tomografía</h2><div class="campos">${campo("ddl","DLP total (mGy·cm)",750,1,10000)}<label for="dre">Región<select id="dre"><option value="0.0021">Cabeza</option><option value="0.0059">Cuello</option><option value="0.014">Tórax</option><option value="0.015" selected>Abdomen o pelvis</option></select></label></div><div class="res" id="r4"></div></section>`;
+  let g={};try{g=JSON.parse(sessionStorage.getItem("calc")||"{}")}catch{}
+  for(const k in g)if($(k))$(k).value=g[k];
+  cuentas()}
+function cuentas(){
+  const v=i=>{const e=$(i),n=parseFloat(e.value);return e.tagName==="INPUT"&&!(n>=+e.min&&n<=+e.max)?NaN:n}, r=(i,n,h)=>$(i).innerHTML=isFinite(n)?h():"Completá los campos con valores posibles.";
+  const t=tiempo(v("clargo")*10,v("cdet"),v("chp"),v("crot")), vol=(t+v("cext"))*v("cflu");
+  r("r1",vol,()=>`<b>${fmt(t,1)} s y ${fmt(vol)} mL</b>Tiempo de exploración, sin contar aceleración de mesa, y contraste para inyectar durante todo ese tiempo.${vol>120?" Es un volumen alto: revisá caudal, recorrido o pitch con el médico.":""}${t>20?" La apnea supera los 20 s.":""}`);
+  const cr=v("fcr"),f=$("fse").value==="f",k=f?.7:.9,al=f?-.241:-.302, eg=142*Math.min(cr/k,1)**al*Math.max(cr/k,1)**-1.2*.9938**v("fed")*(f?1.012:1);
+  r("r2",eg,()=>`<b>${Math.round(eg)} mL/min/1,73 m²</b>${eg<30?"Menos de 30: consultar al médico antes de inyectar.":"30 o más: sin restricción habitual si la función renal es estable."} Fórmula CKD-EPI 2021, solo adultos.`);
+  const gd=v("gpe")*parseFloat($("gag").value);
+  r("r3",gd,()=>`<b>${fmt(gd,1)} mL</b>Dosis habitual por peso. Confirmala en el prospecto y con la indicación médica.`);
+  const d=v("ddl")*v("dre");
+  r("r4",d,()=>`<b>${fmt(d,1)} mSv</b>Estimación para adulto con los factores del informe 96 de la AAPM.`);
+  const g={};main.querySelectorAll("input,select").forEach(e=>g[e.id]=e.value);try{sessionStorage.setItem("calc",JSON.stringify(g))}catch{}
+}
+function mio(){titulo("Mis cosas","Notas, favoritos y datos de tus equipos.");
+  const n=TODOS.filter(e=>datos.notas[e.id]?.t), f=TODOS.filter(e=>datos.fav[e.id]?.v);
+  main.innerHTML=`<section class="pan"><h2>Notas</h2>${n.length?lista(n):'<p class="vacio">Todavía no escribiste notas. Abrí un estudio y anotá abajo los valores de tu servicio.</p>'}
+  </section><section class="pan tip"><h2>Favoritos</h2>${f.length?lista(f):'<p class="vacio">Tocá la estrella de un estudio para tenerlo acá.</p>'}</section>
+  ${Object.values(EQUIPOS).map(e=>`<section class="pan"><h2>${e.n}</h2><table class="dosc"><tbody>${e.d.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</tbody></table>${li(e.p)}</section>`).join("")}
+  <section class="pan"><h2><label for="resp" style="font:inherit">Copia de seguridad</label></h2><p>Copiá este texto y guardalo, o pegá uno anterior para recuperar tus notas y favoritos.</p><textarea id="resp"></textarea><div class="est" id="est" role="status"></div><button class="btn" id="copiar">Copiar mis notas</button><button class="btn s" id="recuperar">Recuperar</button></section>
+  <section class="pan"><h2>Fuentes</h2><ul>${FUENTES.map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a></li>`).join("")}</ul><p>Los tiempos de contraste, las secuencias y los valores que no citan una fuente en la ficha son orientativos, de práctica habitual, y necesitan validación de tu servicio.</p></section>`}
+
+/* ---------- Navegación ---------- */
+const VISTAS={estudios:["Estudios",inicio,"M4 6h16M4 12h16M4 18h10"],contraste:["Contraste",contraste,"M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"],seguridad:["Seguridad",seguridad,"M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4"],calcular:["Calcular",calcular,"M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"],mio:["Mis cosas",mio,"M6 3h12v18l-6-4-6 4z"]}, OCULTAS={secuencias};
+const vista=()=>location.hash.slice(1)||"estudios";
+let sube={};let ant=null;
+function pintar(quieto){
+  const v=vista(), y=scrollY; if(ant&&!quieto)sube[ant]=y;
+  const e=porId[v]; if(e)ficha(e,quieto);else if(OCULTAS[v])OCULTAS[v]();else(VISTAS[v]||VISTAS.estudios)[1]();
+  document.body.className=(v==="seguridad"||(v!=="contraste"&&datos.modo==="rm"))?"rm":"tc";
+  $("nav").innerHTML=Object.entries(VISTAS).map(([k,x])=>`<a href="#${k}" ${k===v||(k==="estudios"&&(e||!VISTAS[v]))?"aria-current=page":""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${x[2]}"/></svg>${x[0]}</a>`).join("");
+  if(!quieto){scrollTo(0,v==="estudios"?sube.estudios||0:0)} ant=v;
+}
+addEventListener("hashchange",()=>pintar());
+history.scrollRestoration="manual";
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("[data-fav],[data-modo],[data-r],[data-plano],#borrar,#zlimpia,#copiar,#recuperar"); if(!b)return;
+  if(b.dataset.fav){const i=b.dataset.fav,v=!datos.fav[i]?.v;datos.fav[i]={v,m:Date.now()};document.querySelectorAll(`[data-fav="${i}"]`).forEach(x=>x.setAttribute("aria-pressed",v));guardar(i)}
+  else if(b.dataset.modo){datos.modo=b.dataset.modo;reg=null;local();pintar(true)}
+  else if(b.dataset.r!==undefined){reg=b.dataset.r&&b.dataset.r!==reg?b.dataset.r:null;inicio()}
+  else if(b.dataset.plano){plano=+b.dataset.plano;$("planos").innerHTML=planos(porId[vista()])}
+  else if(b.id==="borrar"){q="";inicio();$("q").focus()}
+  else if(b.id==="zlimpia"){document.querySelectorAll(".chk input").forEach(i=>i.checked=false);tamizar();scrollTo(0,0)}
+  else if(b.id==="copiar"){const t=JSON.stringify({notas:datos.notas,fav:datos.fav});$("resp").value=t;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>estado("Copiado."),()=>{$("resp").select();estado("Seleccionado: copialo a mano.")})}
+  else if(b.id==="recuperar"){try{const d=JSON.parse($("resp").value);if(!d.notas||!d.fav)throw 0;let n=0;
+      for(const i in porId){const a=d.notas[i],f=d.fav[i];if(a&&typeof a.t==="string"){datos.notas[i]={t:a.t,m:Date.now()};n++}if(f&&typeof f.v==="boolean")datos.fav[i]={v:f.v,m:Date.now()};if(a||f)guardar(i)}
+      mio();estado("Recuperado. Notas: "+n+".")}catch{estado("Ese texto no es una copia válida.")}}
+});
+document.addEventListener("input",ev=>{const t=ev.target;
+  if(t.id==="q"){q=t.value;$("mapa").hidden=!!q;$("borrar").hidden=!q;resultados()}
+  else if(t.id==="nota"){datos.notas[t.dataset.id]={t:t.value,m:Date.now()};guardar(t.dataset.id)}
+  else if(t.closest(".chk"))tamizar();
+  else if(vista()==="calcular")cuentas()});
+pintar(true);conectar();
+if("serviceWorker"in navigator&&location.protocol==="https:"&&!window.claude&&self===top)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
