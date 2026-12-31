@@ -87,7 +87,7 @@ function buscar(){
 }
 function resultados(){
   let h="";
-  if(q.trim()){const r=buscar();h=r.length?`<div class="pan"><h2>${r.length} ${r.length===1?"estudio":"estudios"}</h2>${lista(r)}</div>`:`<p class="vacio pan">No hay estudios con “${esc(q)}”. Probá con la región, por ejemplo “rodilla” o “tórax”.</p>`}
+  if(q.trim()){const r=buscar(),g=/3d|recons|volum|\bvr\b|\bmip|\bmpr/.test(norm(q))?'<a class="btn" href="#reco3d" style="margin:14px 0 0">Reconstrucción 3D paso a paso</a>':"";h=g+(r.length?`<div class="pan"><h2>${r.length} ${r.length===1?"estudio":"estudios"}</h2>${lista(r)}</div>`:`<p class="vacio pan">No hay estudios con “${esc(q)}”. Probá con la región, por ejemplo “rodilla” o “tórax”.</p>`)}
   else{
     const a=actuales(), g=reg?[reg]:[...new Set(a.map(e=>e.r))];
     if(!reg){const f=a.filter(e=>datos.fav[e.id]?.v), v=datos.vistos.map(i=>porId[i]).filter(e=>e&&a.includes(e)).slice(0,4);
@@ -104,7 +104,7 @@ function inicio(){
   <div class="busca"><input id="q" type="search" autocomplete="off" aria-label="Buscar un estudio" placeholder="Escribí la región o el estudio" value="${esc(q)}"><button id="borrar" aria-label="Borrar búsqueda" ${q?"":"hidden"}>×</button></div>
   <div class="mapa" id="mapa" ${q?"hidden":""}><svg viewBox="4 -2 112 302" aria-hidden="true">${hues(false)}${Object.entries(ZONAS).filter(([r,z])=>z&&c[r]).map(([r,z])=>`<rect data-r="${r}" x="${z[0]}" y="${z[1]}" width="${z[2]}" height="${z[3]}" rx="3" fill="var(--ac)" fill-opacity="${reg===r?.38:.06}" stroke="var(--ac)" stroke-opacity="${reg===r?1:.6}"/>`).join("")}</svg>
   <div class="regs"><button data-r="" aria-pressed="${!reg}"><span>Todos</span><span>${a.length}</span></button>${Object.keys(c).map(r=>`<button data-r="${r}" aria-pressed="${reg===r}"><span>${r}</span><span>${c[r]}</span></button>`).join("")}</div></div></div>`;
-  main.innerHTML=`<div id="res"></div>${datos.modo==="rm"?'<a class="btn" href="#secuencias">Qué muestra cada secuencia</a>':""}<p class="nota" style="margin-top:28px">Guía de consulta. No reemplaza los protocolos de tu servicio ni la indicación médica. Confirmá los valores en tu consola.</p>`;
+  main.innerHTML=`<div id="res"></div>${datos.modo==="rm"?'<a class="btn" href="#secuencias">Qué muestra cada secuencia</a>':'<a class="btn" href="#reco3d">Reconstrucción 3D paso a paso</a>'}<p class="nota" style="margin-top:28px">Guía de consulta. No reemplaza los protocolos de tu servicio ni la indicación médica. Confirmá los valores en tu consola.</p>`;
   resultados();
 }
 
@@ -123,7 +123,16 @@ function planos(id){const x=planTabs(id);if(!x)return "";if(plano>=x.t.length)pl
     f=vs.map(i=>fig(x.L.v[i],c.l.filter(o=>o[0]===i),null,`Sobre el ${x.L.v[i].n.toLowerCase()}`)).join("")+(r>=0&&!vs.includes(r)?fig(x.L.v[r],null,null,`Así se ve el corte ${c.p.toLowerCase()}`):"")}
   const capa=(k,n,v)=>`<button data-capa="${k}" aria-pressed="${v}">${n}</button>`;
   return `<div class="tabs">${x.t.map((q,i)=>`<button data-plano="${i}" style="--c:${col(q.p)}" aria-pressed="${i===plano}">${esc(q.p)}</button>`).join("")}</div>${c.caja?"":`<div class="capas">${capa("cor","Líneas de corte",verCortes)}${capa("ref","Referencias",verRefs)}</div>`}<div class="loc">${f}</div>
-  <dl><dt>${c.caja?"Qué abarca":"Cómo se angula"}</dt><dd>${esc(c.t)}</dd><dt>${c.caja?"Centrado":"Cobertura"}</dt><dd>${esc(c.f)}</dd></dl><p class="nota">${c.caja?"Escanograma simulado a partir de una tomografía real.":`${!esTC(porId[id])&&x.L.m==="TC"?"Imagen real de tomografía usada como referencia: no hay una resonancia de uso libre de esta zona. ":"Imagen real de una colección abierta, sin datos del paciente. "}${esTC(porId[id])?"En tomografía este plano se arma al reconstruir el volumen.":"La línea gruesa marca el corte central."}`} Ajustá los ángulos a cada paciente. Créditos en Mis cosas.</p>`}
+  <dl><dt>${c.caja?"Qué abarca":"Cómo se angula"}</dt><dd>${esc(c.t)}</dd><dt>${c.caja?"Centrado":"Cobertura"}</dt><dd>${esc(c.f)}</dd></dl><p class="nota">${c.caja?"Escanograma simulado a partir de una tomografía real.":`Imagen real de acceso libre, sin datos del paciente. ${esTC(porId[id])?"En tomografía este plano se arma al reconstruir el volumen.":"La línea gruesa marca el corte central."}`} Ajustá los ángulos a cada paciente. Créditos en Mis cosas.</p>`}
+/* ---------- Bobina o soporte, posición y centrado ---------- */
+let paso=0;
+const foto=(f,alt,pie)=>`<figure><img src="img/${f}.webp" width="760" height="570" loading="lazy" alt="${esc(alt)}">${pie?`<figcaption>${pie}</figcaption>`:""}</figure>`;
+function posicion(id){const x=POS[id];if(!x)return "";const e=ef(id),tc=esTC(porId[id]),D=tc?SOPORTES:BOBINAS,n=[tc?"Soportes":"Bobina","Posición","Centrado"];
+  let h;
+  if(paso===0)h=`${e.bob?`<p class="rot">${esc(e.bob)}</p>`:""}<div class="loc fo">${x.b.map(b=>foto((tc?"s-":"b-")+b,D[b][0],`<b>${esc(D[b][0])}</b>${esc(D[b][1])}`)).join("")}</div>`;
+  else if(paso===1)h=`<p class="rot">${esc(e.pos)}</p><div class="loc fo una">${foto("p-"+x.p,"Posición del paciente: "+e.pos)}</div>`;
+  else h=`<p class="rot">${esc(e.cen)}</p><div class="loc fo una">${foto("c-"+x.c,"Centrado: "+e.cen)}</div><p class="nota">Las líneas rojas son el láser.${x.nota?" "+x.nota:""}</p>`;
+  return `<div class="tabs">${n.map((t,k)=>`<button data-paso="${k}" style="--c:var(--ac)" aria-pressed="${k===paso}">${t}</button>`).join("")}</div>${h}<p class="nota">Ilustración orientativa: ${tc?"los accesorios de tu servicio":"las bobinas de tu servicio"} pueden verse distintos.</p>`}
 /* ---------- Datos propios: ef(id) mezcla el original con lo que editó la persona ---------- */
 const filaSec=([p,k,c,n])=>{const s=SEC[k];return{p,n:s[0],tr:s[1],te:s[2],c,o:[n,s[3]].filter(Boolean).join(". "),k}};
 const BASE={};
@@ -157,18 +166,18 @@ function fichaTC(e,id){
     if(s>15&&hp<23&&/Tórax|Abdomen|Guardia/.test(porId[id].r))x+=`<p class="av">Apnea larga. Con helical pitch 23 baja a unos ${Math.round(rap)} s, con algo más de ruido.</p>`;
     h+=pan("Adquisición",x)}
   if(e.fases.length)h+=pan("Contraste y fases",e.fases.map(f=>`<div class="sec"><h3>${esc(f[0])}${f[1]?": "+esc(baja(f[1])):""}</h3>${f[2]?`<p>${esc(f[2])}</p>`:""}</div>`).join(""));
-  if(e.rec.length)h+=pan("Reconstrucciones",lis(e.rec));
+  if(e.rec.length)h+=pan("Reconstrucciones",lis(e.rec)+(id==="tc-coronarias"?"":'<a class="btn s" href="#reco3d">Cómo hacer el 3D paso a paso</a>'));
   return h}
 function fichaRM(e){
   return pan("Secuencias",e.seq.map(f=>`<div class="sec"><div class="t"><span class="chip" style="--k:${colSec(f)}">${esc(f.n)}</span><h3>${esc(f.p)}</h3></div><p class="v">${f.tr?`<span>TR <b>${esc(f.tr)}</b></span>`:""}${f.te?`<span>TE <b>${esc(f.te)}</b></span>`:""}${f.c?`<span>Corte <b>${esc(f.c)}${/mm/.test(f.c)?"":" mm"}</b></span>`:""}</p>${f.o?`<p>${esc(f.o)}</p>`:""}</div>`).join("")+`<p class="nota">TR y TE en ms. Corte: espesor / separación. Valores orientativos a 1,5 T; mandan los protocolos cargados en tu equipo.</p>`)+(e.acr?pan("Mínimo de calidad del ACR",`<p>${esc(e.acr)}</p>`):"")+pan("Gadolinio",`<p>${esc(e.gd)}</p>`)}
 let editando=null;
 function ficha(E,q){
-  const id=E.id,e=ef(id); if(!q){plano=0;editando=borrador()?.id===id?id:null} datos.modo=esTC(E)?"tc":"rm"; datos.vistos=[id,...datos.vistos.filter(i=>i!==id)].slice(0,12); local();
+  const id=E.id,e=ef(id); if(!q){plano=0;paso=0;editando=borrador()?.id===id?id:null} datos.modo=esTC(E)?"tc":"rm"; datos.vistos=[id,...datos.vistos.filter(i=>i!==id)].slice(0,12); local();
   if(editando===id)return editor(E);
   band.innerHTML=`<div class="in"><div class="cab"><a href="#estudios">‹ Estudios</a>${estrella(id)}</div><h1>${esc(E.n)}</h1>${editado(id)?'<p class="marca">Con datos de tu servicio</p>':""}
   <div class="ficha">${figura(E)}<dl>${e.bob?`<dt>Bobina</dt><dd>${esc(e.bob)}</dd>`:""}<dt>Centrado</dt><dd>${esc(e.cen)}</dd><dt>Rango</dt><dd>${esc(e.ran)}</dd></dl></div><button class="btn" id="editar">Editar protocolo</button></div>`;
-  const pl=planos(id);
-  main.innerHTML=(pl?`<section class="pan"><h2>Planificación</h2><div id="planos">${pl}</div></section>`:"")+pan("Posición y preparación",`<p>${esc(e.pos)}</p>${e.prep?`<p>${esc(e.prep)}</p>`:""}<p class="nota">Se pide por: ${esc(baja(e.ind))}</p>`)+(esTC(E)?fichaTC(e,id):fichaRM(e))+e.extra.map(x=>x[1].length?pan(esc(x[0]),lis(x[1])):"").join("")+(e.tips.length?pan("Consejos",lis(e.tips),"tip"):"")+(e.err.length?pan("Errores comunes",lis(e.err),"err"):"")+
+  const pl=planos(id),po=posicion(id);
+  main.innerHTML=(po?`<section class="pan"><h2>${esTC(E)?"Soportes":"Bobina"}, posición y centrado</h2><div id="posic">${po}</div></section>`:"")+(pl?`<section class="pan"><h2>Planificación</h2><div id="planos">${pl}</div></section>`:"")+pan("Posición y preparación",`<p>${esc(e.pos)}</p>${e.prep?`<p>${esc(e.prep)}</p>`:""}<p class="nota">Se pide por: ${esc(baja(e.ind))}</p>`)+(esTC(E)?fichaTC(e,id):fichaRM(e))+e.extra.map(x=>x[1].length?pan(esc(x[0]),lis(x[1])):"").join("")+(e.tips.length?pan("Consejos",lis(e.tips),"tip"):"")+(e.err.length?pan("Errores comunes",lis(e.err),"err"):"")+
   `<section class="pan"><h2><label for="nota" style="font:inherit">Mis notas</label></h2><textarea id="nota" data-id="${id}" placeholder="Lo que quieras recordar de este estudio.">${esc(datos.notas[id]?.t||"")}</textarea><div class="est" id="est" role="status"></div></section>`;
 }
 
@@ -209,6 +218,11 @@ let tAv;const aviso=t=>{const e=$("aviso");e.textContent=t;e.hidden=false;clearT
 const SECINFO=[["T1","#e79bf5","Anatomía","Líquido oscuro, grasa brillante. La sustancia blanca se ve más clara que la gris. Es la base para comparar antes y después del gadolinio."],["T2","#5cb8ff","Patología","Líquido brillante. Edema, tumores e inflamación suelen verse claros. La sustancia gris se ve más clara que la blanca."],["FLAIR","#b39dff","Lesiones junto al líquido","Es un T2 con el líquido cefalorraquídeo apagado. Destaca placas, gliosis e isquemia subaguda cerca de los ventrículos."],["DWI","#5fe3a1","Isquemia aguda","Brilla donde el agua se mueve menos: infarto reciente, absceso, tumor muy celular. Se lee siempre junto con el ADC."],["ADC","#ffd84d","Confirmación","Mapa que acompaña a la difusión. La restricción verdadera se ve oscura; si también brilla, es efecto T2."],["SWI y T2*","#ff7d9c","Sangre y calcio","Se ven muy oscuros los productos de la sangre, el calcio y las venas. Útil en trauma, microsangrados y cavernomas."],["PD","#5fdcd6","Articulaciones","Buen detalle de meniscos, cartílago y ligamentos. Con saturación grasa muestra además el edema óseo."],["STIR","#ffd84d","Edema con grasa apagada","Anula la grasa de manera pareja, incluso cerca de metal o lejos del centro. No se usa después del gadolinio: puede apagar el realce."],["TOF","#ffb05c","Arterias sin contraste","La sangre que entra al corte brilla. Funciona mejor perpendicular al flujo; el flujo lento puede perderse."]];
 function secuencias(){datos.modo="rm";band.innerHTML='<div class="in"><div class="cab"><a href="#estudios">‹ Estudios</a></div><h1>Qué muestra <em>cada secuencia</em></h1></div>';
   main.innerHTML=SECINFO.map(s=>`<section class="pan"><div class="sec"><div class="t"><span class="chip" style="--k:${s[1]}">${s[0]}</span><h3>${s[2]}</h3></div><p>${s[3]}</p></div></section>`).join("")+pan("T1 y T2 de un vistazo",tabla([["Tejido","T1","T2"],["Líquido","Oscuro","Brillante"],["Grasa","Brillante","Brillante en TSE"],["Sustancia blanca","Más clara","Más oscura"],["Sustancia gris","Más oscura","Más clara"],["Edema","Oscuro","Brillante"],["Hueso cortical y aire","Oscuro","Oscuro"]]))}
+
+/* ---------- Reconstrucción 3D ---------- */
+function reco3d(){datos.modo="tc";const G=GUIA3D;band.innerHTML=`<div class="in"><div class="cab"><a href="#estudios">‹ Estudios</a></div><h1>Reconstrucción <em>3D</em></h1><p style="margin:8px 0 0">${G.intro}</p></div>`;
+  main.innerHTML=G.pasos.map((s,i)=>`<section class="pan"><h2 class="pas"><span>${i+1}</span>${s.t}</h2>${li(s.p)}${s.img?`<div class="loc fo ${s.img.length===1?"una":""}">${s.img.map(([f,t])=>foto(f,t,t).replace('width="760" height="570"',f==="r-axial"?'width="760" height="580"':f==="r-coronal"?'width="760" height="391"':f==="r-sagital"?'width="760" height="512"':'width="600" height="600"')).join("")}</div>`:""}</section>`).join("")+
+  pan("Qué usar en cada estudio",tabla(G.recetas))+pan("Errores comunes",li(G.err),"err")+'<p class="nota">Los umbrales son puntos de partida orientativos. Las imágenes salen de una tomografía real de pelvis, de acceso libre. Fuentes y créditos en Mis cosas.</p>'}
 
 /* ---------- Otras pantallas ---------- */
 const titulo=(t,s)=>band.innerHTML=`<div class="in"><h1>${t}</h1><p style="margin:8px 0 0">${s}</p></div>`;
@@ -253,17 +267,22 @@ function mio(){titulo("Mis cosas","Notas, favoritos y datos de tus equipos.");
   </section><section class="pan tip"><h2>Favoritos</h2>${f.length?lista(f):'<p class="vacio">Tocá la estrella de un estudio para tenerlo acá.</p>'}</section>
   ${Object.values(EQUIPOS).map(e=>`<section class="pan"><h2>${e.n}</h2><table class="dosc"><tbody>${e.d.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join("")}</tbody></table>${li(e.p)}</section>`).join("")}
   <section class="pan"><h2><label for="resp" style="font:inherit">Copia de seguridad</label></h2><p>Copiá este texto y guardalo, o pegá uno anterior para recuperar tus notas, favoritos y protocolos editados.</p><textarea id="resp"></textarea><div class="est" id="est" role="status"></div><button class="btn" id="copiar">Copiar mis datos</button><button class="btn s" id="recuperar">Recuperar</button></section>
-  <section class="pan"><h2>Imágenes</h2><p>Son estudios reales de colecciones abiertas, publicados sin datos personales. Se recortaron y se les agregaron líneas y nombres.</p><ul>${CREDITOS.map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>: ${x[2]}</li>`).join("")}</ul></section>
+  <section class="pan"><h2>Imágenes</h2><p>Los localizadores y la guía 3D usan estudios reales de acceso libre, publicados sin datos personales. Se recortaron, se quitaron marcas y se agregaron líneas y nombres. En algunas zonas el paciente tenía una lesión. Las bobinas, los soportes y las posiciones son ilustraciones 3D propias, no fotos de tus equipos. El cuerpo sale del modelo libre Anny, con licencia Apache 2.0.</p><ul>${CREDITOS.map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a>: ${x[2]}</li>`).join("")}</ul></section>
   <section class="pan"><h2>Fuentes</h2><ul>${FUENTES.map(x=>`<li><a href="${x[1]}" target="_blank" rel="noopener">${x[0]}</a></li>`).join("")}</ul><p>Los tiempos de contraste, las secuencias y los valores que no citan una fuente en la ficha son orientativos, de práctica habitual, y necesitan validación de tu servicio.</p></section>`}
 
 /* ---------- Navegación ---------- */
 const cp=(l,u)=>`licencia <a href="https://creativecommons.org/licenses/${u}/" target="_blank" rel="noopener">${l}</a>`, CREDITOS=[
 ["Visible Human Project, National Library of Medicine","https://www.nlm.nih.gov/research/visible/visible_human.html","tomografía de cuerpo entero de una donante, sin contraste. NCI Imaging Data Commons, "+cp("CC BY 4.0","by/4.0")],
-["NCI Imaging Data Commons","https://portal.imaging.datacommons.cancer.gov/","colecciones CMB-MML, CMB-PCA, Vestibular-Schwannoma-SEG, EAY131, CPTAC-PDA, CPTAC-CM e ISPY2, "+cp("CC BY 4.0","by/4.0")],
+["NCI Imaging Data Commons","https://portal.imaging.datacommons.cancer.gov/","colecciones CMB-MML, CMB-PCA, CMB-LCA, CMB-CRC, VAREPOP-APOLLO, Vestibular-Schwannoma-SEG, EAY131, CPTAC-PDA, CPTAC-CM e ISPY2, "+cp("CC BY 4.0","by/4.0")],
 ["TCGA-UCEC y PROSTATEx","https://www.cancerimagingarchive.net/","pelvis femenina y próstata, "+cp("CC BY 3.0","by/3.0")],
 ["Medical Segmentation Decathlon, King's College London","http://medicaldecathlon.com/","corazón. Estas imágenes adaptadas se comparten con la misma licencia, "+cp("CC BY-SA 4.0","by-sa/4.0")],
+["Acosta Batlle y col., The elbow: review of anatomy, Insights into Imaging 2019","https://pmc.ncbi.nlm.nih.gov/articles/PMC6447645","codo, figuras 8, 14 y 17 adaptadas, "+cp("CC BY 4.0","by/4.0")],
+["Cingoz y col., lateral osteochondral lesion of the talus, Medicine 2025","https://pmc.ncbi.nlm.nih.gov/articles/PMC12303463","tobillo, figuras 1, 2 y 5 adaptadas, "+cp("CC BY 4.0","by/4.0")],
+["Rosskopf y col., The Charcot foot, Insights into Imaging 2019","https://pmc.ncbi.nlm.nih.gov/articles/PMC6682845","pie sagital, figura 15 adaptada, "+cp("CC BY 4.0","by/4.0")],
+["Ablimit y col., MRI of the Lisfranc ligament, J Orthop Surg Res 2018","https://pmc.ncbi.nlm.nih.gov/articles/PMC6233577","pie, eje corto y largo, figura 1 adaptada, "+cp("CC BY 4.0","by/4.0")],
+["Pennig y col., REACT for extracranial arteries, Clin Neuroradiol 2020","https://pmc.ncbi.nlm.nih.gov/articles/PMC8463375","vasos del cuello, figuras 1 y 2 adaptadas, "+cp("CC BY 4.0","by/4.0")],
 ["Lausanne TOF-MRA Aneurysm Cohort, Di Noto y col.","https://openneuro.org/datasets/ds003949","angiografía cerebral, "+cp("CC0","zero/1.0").replace("licenses","publicdomain")]];
-const VISTAS={estudios:["Estudios",inicio,"M4 6h16M4 12h16M4 18h10"],contraste:["Contraste",contraste,"M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"],seguridad:["Seguridad",seguridad,"M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4"],calcular:["Calcular",calcular,"M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"],mio:["Mis cosas",mio,"M6 3h12v18l-6-4-6 4z"]}, OCULTAS={secuencias};
+const VISTAS={estudios:["Estudios",inicio,"M4 6h16M4 12h16M4 18h10"],contraste:["Contraste",contraste,"M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"],seguridad:["Seguridad",seguridad,"M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4"],calcular:["Calcular",calcular,"M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"],mio:["Mis cosas",mio,"M6 3h12v18l-6-4-6 4z"]}, OCULTAS={secuencias,reco3d};
 const vista=()=>location.hash.slice(1)||"estudios";
 let tBor=0,sube={};let ant=null;
 function pintar(quieto){
@@ -276,11 +295,12 @@ function pintar(quieto){
 addEventListener("hashchange",()=>pintar());
 history.scrollRestoration="manual";
 document.addEventListener("click",ev=>{
-  const b=ev.target.closest("[data-fav],[data-modo],[data-r],[data-plano],[data-capa],[data-mas],[data-mv],#editar,#edok,#edno,#edor,#instalar,#borrar,#zlimpia,#copiar,#recuperar"); if(!b)return;
+  const b=ev.target.closest("[data-fav],[data-modo],[data-r],[data-plano],[data-paso],[data-capa],[data-mas],[data-mv],#editar,#edok,#edno,#edor,#instalar,#borrar,#zlimpia,#copiar,#recuperar"); if(!b)return;
   if(b.dataset.fav){const i=b.dataset.fav,v=!datos.fav[i]?.v;datos.fav[i]={v,m:Date.now()};document.querySelectorAll(`[data-fav="${i}"]`).forEach(x=>x.setAttribute("aria-pressed",v));guardar(i)}
   else if(b.dataset.modo){datos.modo=b.dataset.modo;reg=null;local();pintar(true)}
   else if(b.dataset.r!==undefined){reg=b.dataset.r&&b.dataset.r!==reg?b.dataset.r:null;inicio()}
   else if(b.dataset.plano){plano=+b.dataset.plano;$("planos").innerHTML=planos(vista())}
+  else if(b.dataset.paso){paso=+b.dataset.paso;$("posic").innerHTML=posicion(vista());document.querySelector(`[data-paso="${paso}"]`).focus({preventScroll:true})}
   else if(b.dataset.capa){if(b.dataset.capa==="ref")verRefs=!verRefs;else verCortes=!verCortes;$("planos").innerHTML=planos(vista())}
   else if(b.id==="editar"){editando=vista();pintar(true);scrollTo(0,0)}
   else if(b.dataset.mas){ev.preventDefault();const g=b.dataset.mas;$("g-"+g).insertAdjacentHTML("beforeend",filaEd(g,{},g==="seq"?FSEC:FFAS));$("g-"+g).lastElementChild.querySelector("input").focus()}
